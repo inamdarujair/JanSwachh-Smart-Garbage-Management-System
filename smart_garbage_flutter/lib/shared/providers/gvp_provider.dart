@@ -1,0 +1,77 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/gvp_model.dart';
+import '../api/gvp_api.dart';
+
+// ─── GVP List Provider ──────────────────────────────────────────────
+final gvpListProvider =
+    StateNotifierProvider<GVPListNotifier, AsyncValue<List<GVPModel>>>((ref) {
+  return GVPListNotifier(ref.watch(gvpApiProvider));
+});
+
+class GVPListNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
+  final GVPApi _api;
+
+  GVPListNotifier(this._api) : super(const AsyncValue.loading()) {
+    fetchGVPs();
+  }
+
+  Future<void> fetchGVPs({String? status}) async {
+    state = const AsyncValue.loading();
+    try {
+      final gvps = await _api.getGVPs(status: status);
+      state = AsyncValue.data(gvps);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<Map<String, dynamic>> detectGVPs() async {
+    try {
+      final result = await _api.detectGVPs();
+      // Refresh the list after detection
+      await fetchGVPs();
+      return result;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<void> acceptGVP(String id, {String? notes}) async {
+    try {
+      final updated = await _api.acceptGVP(id, notes: notes);
+      if (state.hasValue) {
+        state = AsyncValue.data(
+          state.value!.map((g) => g.id == id ? updated : g).toList(),
+        );
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<void> rejectGVP(String id, {String? notes}) async {
+    try {
+      final updated = await _api.rejectGVP(id, notes: notes);
+      if (state.hasValue) {
+        state = AsyncValue.data(
+          state.value!.map((g) => g.id == id ? updated : g).toList(),
+        );
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<void> assignWorker(String gvpId, String workerId) async {
+    try {
+      final updated = await _api.assignWorker(gvpId, workerId);
+      if (state.hasValue) {
+        state = AsyncValue.data(
+          state.value!.map((g) => g.id == gvpId ? updated : g).toList(),
+        );
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+}

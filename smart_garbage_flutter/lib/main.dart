@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/theme.dart';
+import 'core/constants.dart';
+import 'core/auth_provider.dart';
+import 'auth/auth_screen.dart';
+import 'shared/shells/citizen_shell.dart';
+import 'shared/shells/worker_shell.dart';
+import 'shared/shells/admin_shell.dart';
+
+void main() {
+  runApp(
+    const ProviderScope(
+      child: SGMSApp(),
+    ),
+  );
+}
+
+class SGMSApp extends StatelessWidget {
+  const SGMSApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppConstants.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      home: const AuthGate(),
+    );
+  }
+}
+
+/// AuthGate reads auth state from AuthNotifier.
+/// - loading   → Splash screen
+/// - authenticated → Route to role-specific shell
+/// - unauthenticated / error → AuthScreen
+class AuthGate extends ConsumerStatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  ConsumerState<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends ConsumerState<AuthGate> {
+  @override
+  void initState() {
+    super.initState();
+    // Check for existing session on app start
+    Future.microtask(() {
+      ref.read(authProvider.notifier).checkAuth();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authState = ref.watch(authProvider);
+
+    switch (authState.status) {
+      case AuthStatus.initial:
+      case AuthStatus.loading:
+        return const _SplashScreen();
+
+      case AuthStatus.authenticated:
+        final role = authState.user?.role ?? '';
+        switch (role) {
+          case AppConstants.roleCitizen:
+            return const CitizenShell();
+          case AppConstants.roleWorker:
+            return const WorkerShell();
+          case AppConstants.roleAdmin:
+            return const AdminShell();
+          default:
+            return const AuthScreen();
+        }
+
+      case AuthStatus.unauthenticated:
+      case AuthStatus.error:
+        return const AuthScreen();
+    }
+  }
+}
+
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.recycling_rounded, size: 64, color: AppTheme.primary),
+            SizedBox(height: 24),
+            Text(
+              AppConstants.appName,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.onBackground,
+              ),
+            ),
+            SizedBox(height: 16),
+            CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2),
+          ],
+        ),
+      ),
+    );
+  }
+}

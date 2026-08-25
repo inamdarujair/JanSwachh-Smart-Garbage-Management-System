@@ -1,0 +1,56 @@
+const mongoose = require('mongoose');
+
+const verificationSchema = new mongoose.Schema(
+  {
+    complaintId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Complaint',
+      required: true,
+    },
+    workerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    beforeImageUrl: {
+      type: String,
+      required: true,
+    },
+    afterImageUrl: {
+      type: String,
+      required: true,
+    },
+    aiResult: {
+      type: String,
+      enum: ['pass', 'fail', 'pending'],
+      default: 'pending',
+    },
+    confidence: {
+      type: Number,
+      default: 0.0,
+    },
+    garbageBefore: {
+      type: Number,
+      default: 0,
+    },
+    garbageAfter: {
+      type: Number,
+      default: 0,
+    },
+    verified: {
+      type: Boolean,
+      default: false,
+    },
+    remarks: {
+      type: String,
+      default: '',
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const Verification = mongoose.model('Verification', verificationSchema);
+
+module.exports = Verification;

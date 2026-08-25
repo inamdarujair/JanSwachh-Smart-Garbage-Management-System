@@ -1,0 +1,52 @@
+name: smart_garbage_management
+description: AI Smart Garbage Management System — Citizen, Worker, and Admin in one APK.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^2.5.1
+
+  # Networking
+  dio: ^5.4.3+1
+
+  # Navigation
+  go_router: ^14.2.7
+
+  # Secure local storage (JWT tokens)
+  flutter_secure_storage: ^9.2.2
+
+  # Typography
+  google_fonts: ^6.2.1
+
+  # JWT decoding (client-side role extraction, no secret needed)
+  dart_jsonwebtoken: ^2.8.1
+
+  # Icons
+  cupertino_icons: ^1.0.8
+  image_picker: ^1.2.3
+  geolocator: ^14.0.2
+  permission_handler: ^13.0.1
+  intl: ^0.20.3
+
+  # Maps (Phase 4 — flutter_map + OpenStreetMap)
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  flutter_map_marker_cluster: ^1.4.0
+
+  # URL / Phone call launcher
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
