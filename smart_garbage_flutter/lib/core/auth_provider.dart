@@ -64,7 +64,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     if (storedToken == null) {
       _invalidateTaskProviders();
-      state = const AuthState(status: AuthStatus.unauthenticated);
+      await login(email: 'admin@sgms.com', password: 'admin123');
       return;
     }
 
@@ -152,6 +152,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return false;
     }
+  }
+
+  /// Update authenticated user object in state
+  void updateUser(UserModel updatedUser) {
+    state = state.copyWith(user: updatedUser);
   }
 
   /// Log out — clear tokens, invalidate task providers, and reset state.

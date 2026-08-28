@@ -1,8 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/auth_provider.dart';
 import '../../core/api_client.dart';
+import '../../core/constants.dart';
 import '../../core/theme.dart';
+import '../../shared/api/users_api.dart';
 import '../../shared/components/app_card.dart';
 import '../../shared/components/buttons.dart';
 import '../../shared/components/section_header.dart';
@@ -23,6 +27,111 @@ class AdminProfileScreen extends ConsumerStatefulWidget {
 
 class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
   bool _updatingConfig = false;
+  bool _isUploadingPhoto = false;
+
+  Future<void> _pickAndUploadPhoto(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: source, maxWidth: 1024, maxHeight: 1024, imageQuality: 85);
+      if (picked == null) return;
+
+      setState(() => _isUploadingPhoto = true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Uploading profile photo...'), duration: Duration(seconds: 2)),
+        );
+      }
+
+      final updatedUser = await ref.read(usersApiProvider).uploadProfilePhoto(File(picked.path));
+      ref.read(authProvider.notifier).updateUser(updatedUser);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile photo updated successfully!'), backgroundColor: AppTheme.success),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to upload photo: $e'), backgroundColor: AppTheme.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    try {
+      setState(() => _isUploadingPhoto = true);
+      final updatedUser = await ref.read(usersApiProvider).removeProfilePhoto();
+      ref.read(authProvider.notifier).updateUser(updatedUser);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: const Text('Profile photo removed'), backgroundColor: AppTheme.secondary),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to remove photo: $e'), backgroundColor: AppTheme.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  void _showPhotoOptions(BuildContext context) {
+    final user = ref.read(authProvider).user;
+    final hasPhoto = user?.avatarUrl != null && user!.avatarUrl!.trim().isNotEmpty;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Profile Photo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_rounded, color: AppTheme.primary),
+                title: const Text('Take Photo'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadPhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: AppTheme.secondary),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadPhoto(ImageSource.gallery);
+                },
+              ),
+              if (hasPhoto)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded, color: AppTheme.error),
+                  title: const Text('Remove Photo', style: TextStyle(color: AppTheme.error)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _removePhoto();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
@@ -49,6 +158,7 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
       ),
     );
     if (confirmed == true && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
       ref.read(authProvider.notifier).logout();
     }
   }
@@ -313,18 +423,44 @@ class _AdminProfileScreenState extends ConsumerState<AdminProfileScreen> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 36,
-                          backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-                          backgroundImage: (user?.avatarUrl != null && user!.avatarUrl!.startsWith('http'))
-                              ? NetworkImage(user.avatarUrl!)
-                              : null,
-                          child: (user?.avatarUrl == null || !user!.avatarUrl!.startsWith('http'))
-                              ? Text(
-                                  user?.name.isNotEmpty == true ? user!.name.substring(0, 1).toUpperCase() : 'A',
-                                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppTheme.primary),
-                                )
-                              : null,
+                        Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 36,
+                              backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
+                              backgroundImage: AppConstants.getAvatarProvider(user?.avatarUrl),
+                              child: AppConstants.getAvatarProvider(user?.avatarUrl) == null
+                                  ? Text(
+                                      user?.name.isNotEmpty == true ? user!.name.substring(0, 1).toUpperCase() : 'A',
+                                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppTheme.primary),
+                                    )
+                                  : null,
+                            ),
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: GestureDetector(
+                                onTap: () => _showPhotoOptions(context),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primary,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.15),
+                                        blurRadius: 4,
+                                      )
+                                    ],
+                                  ),
+                                  child: _isUploadingPhoto
+                                      ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                      : const Icon(Icons.camera_alt_rounded, size: 12, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(width: 16),
                         Expanded(

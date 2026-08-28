@@ -208,6 +208,10 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+
+            // Section: Thane Dataset Metadata
+            _buildExcelMetadataCard(gvp),
             const SizedBox(height: 24),
 
             // Section 2: WORK PROGRESS CARD
@@ -516,6 +520,80 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
           const SizedBox(height: 4),
           Text(count, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
           Text(label, style: const TextStyle(fontSize: 10, color: AppTheme.onSurface)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExcelMetadataCard(GVPModel gvp) {
+    final meta = gvp.parsedNotes;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.dataset_outlined, size: 16, color: AppTheme.primary),
+              SizedBox(width: 6),
+              Text(
+                'THANE MUNICIPAL DATASET SPECIFICATIONS',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.primary, letterSpacing: 1.0),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _buildMetaTile('S.No.', meta.sNo)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildMetaTile('Prabhag Samiti', meta.prabhagSamitiName)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _buildMetaTile('Ward Number', meta.wardNumber)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildMetaTile('Type of Area', meta.typeOfArea)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _buildMetaTile('GVP Age', meta.gvpAgeMonths != 'Not available' ? '${meta.gvpAgeMonths} Months' : 'Not available')),
+              const SizedBox(width: 8),
+              Expanded(child: _buildMetaTile('Qty Removed', meta.quantityOfWasteRemovedKg != 'Not available' ? '${meta.quantityOfWasteRemovedKg} Kg' : 'Not available')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _buildMetaTile('Waste Type', meta.typeOfWasteCollected),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _buildMetaTile('Citizens Participated', meta.noOfCitizensParticipated)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildMetaTile('Drive Schedule Date', meta.dateOfGvpDriveSchedule)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetaTile(String label, String val) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceVariant.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 10, color: AppTheme.onSurface.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(val, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/user_model.dart';
@@ -23,6 +24,30 @@ class UsersApi {
   Future<List<UserModel>> getWorkers() async {
     final users = await getUsers();
     return users.where((u) => u.role == 'worker').toList();
+  }
+
+  /// Upload profile photo for authenticated user
+  Future<UserModel> uploadProfilePhoto(File file) async {
+    try {
+      final fileName = file.path.split('/').last;
+      final formData = FormData.fromMap({
+        'photo': await MultipartFile.fromFile(file.path, filename: fileName),
+      });
+      final response = await _dio.post('/api/users/profile/photo', data: formData);
+      return UserModel.fromJson(response.data['user']);
+    } on DioException catch (e) {
+      throw Exception(e.response?.data['error'] ?? 'Failed to upload profile photo');
+    }
+  }
+
+  /// Remove profile photo for authenticated user
+  Future<UserModel> removeProfilePhoto() async {
+    try {
+      final response = await _dio.delete('/api/users/profile/photo');
+      return UserModel.fromJson(response.data['user']);
+    } on DioException catch (e) {
+      throw Exception(e.response?.data['error'] ?? 'Failed to remove profile photo');
+    }
   }
 }
 

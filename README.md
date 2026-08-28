@@ -1,8 +1,8 @@
-# Smart Garbage Management System (SGMS)
+# JanSwachh — Smart Waste Management & Civic Cleanliness Platform
 
 ## Overview
 
-**Smart Garbage Management System (SGMS)** is a comprehensive, AI-assisted civic garbage management and urban sanitation monitoring platform. SGMS bridges the gap between citizens, municipal sanitation workers, and city administrators to streamline garbage reporting, waste collection, worker task distribution, Garbage Vulnerable Point (GVP) tracking, and real-time GIS spatial mapping.
+**JanSwachh** is a comprehensive, AI-assisted civic waste management and urban sanitation monitoring platform. JanSwachh bridges the gap between citizens, municipal sanitation workers, and city administrators to streamline garbage reporting, waste collection, worker task distribution, Garbage Vulnerable Point (GVP) tracking, profile management, and real-time GIS spatial mapping.
 
 ---
 

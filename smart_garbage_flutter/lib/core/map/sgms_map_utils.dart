@@ -19,10 +19,10 @@ class SgmsMapUtils {
 
   /// Convert GeoJSON coordinates [longitude, latitude] to Flutter LatLng(latitude, longitude)
   static LatLng geoJsonToLatLng(List<dynamic> coordinates) {
-    if (coordinates.length < 2) return SgmsMapConfig.mumbaiCenter;
+    if (coordinates.length < 2) return SgmsMapConfig.thaneCenter;
     final double lng = (coordinates[0] as num).toDouble();
     final double lat = (coordinates[1] as num).toDouble();
-    if (!isValidLatLng(lat, lng)) return SgmsMapConfig.mumbaiCenter;
+    if (!isValidLatLng(lat, lng)) return SgmsMapConfig.thaneCenter;
     return LatLng(lat, lng);
   }
 
@@ -48,13 +48,36 @@ class SgmsMapUtils {
     }
   }
 
-  /// Safely adjust camera around Mumbai points without zooming out to India/world
-  static void fitMapCamera(MapController controller, List<LatLng> points) {
-    final validPoints = points.where((p) => isValidLatLng(p.latitude, p.longitude)).toList();
+  /// Strict check: check if coordinates lie strictly within Thane District bounding box
+  static bool isThaneLatLng(double lat, double lng) {
+    return lat.isFinite &&
+        lng.isFinite &&
+        lat >= 19.10 &&
+        lat <= 19.35 &&
+        lng >= 72.90 &&
+        lng <= 73.15 &&
+        !(lat == 0.0 && lng == 0.0);
+  }
+
+  /// Safely adjust camera around Thane GVP points with detailed debug logging
+  static void fitMapCamera(MapController controller, List<LatLng> points, {String screenName = 'UnknownScreen'}) {
+    final validPoints = points.where((p) => isThaneLatLng(p.latitude, p.longitude)).toList();
+    debugPrint('[MAP DEBUG] Screen: $screenName');
+    debugPrint('[MAP DEBUG] Total input points: ${points.length}, Valid Thane points: ${validPoints.length}');
+
     if (validPoints.isEmpty) {
-      controller.move(SgmsMapConfig.mumbaiCenter, SgmsMapConfig.defaultZoom);
+      debugPrint('[MAP DEBUG] No valid Thane points. Moving camera to default Thane center: ${SgmsMapConfig.thaneCenter}');
+      try {
+        controller.move(SgmsMapConfig.thaneCenter, SgmsMapConfig.defaultZoom);
+        debugPrint('[MAP DEBUG] Camera moved to default Thane center: ${SgmsMapConfig.thaneCenter}, Zoom: ${SgmsMapConfig.defaultZoom}');
+      } catch (e) {
+        debugPrint('[MAP DEBUG] Controller move failed (map unmounted/not ready): $e');
+      }
       return;
     }
+
+    debugPrint('[MAP DEBUG] First GVP coordinate: ${validPoints.first}');
+    debugPrint('[MAP DEBUG] Last GVP coordinate: ${validPoints.last}');
 
     double minLat = validPoints.first.latitude;
     double maxLat = validPoints.first.latitude;
@@ -72,11 +95,29 @@ class SgmsMapUtils {
     final centerLng = (minLng + maxLng) / 2;
     final center = LatLng(centerLat, centerLng);
 
-    // Keep camera center inside Mumbai region
-    if (isValidLatLng(center.latitude, center.longitude)) {
-      controller.move(center, SgmsMapConfig.defaultZoom);
-    } else {
-      controller.move(SgmsMapConfig.mumbaiCenter, SgmsMapConfig.defaultZoom);
+    debugPrint('[MAP DEBUG] Calculated bounds: Lat([$minLat, $maxLat]), Lng([$minLng, $maxLng])');
+    debugPrint('[MAP DEBUG] Calculated center: $center');
+
+    // Dynamic zoom focused on Thane
+    double latDiff = maxLat - minLat;
+    double lngDiff = maxLng - minLng;
+    double maxSpread = latDiff > lngDiff ? latDiff : lngDiff;
+
+    double targetZoom = 12.8;
+    if (maxSpread > 0.20) {
+      targetZoom = 12.0;
+    } else if (maxSpread > 0.12) {
+      targetZoom = 12.5;
+    } else if (maxSpread < 0.02) {
+      targetZoom = 14.5;
+    }
+
+    debugPrint('[MAP DEBUG] Camera fit requested -> Center: $center, Target Zoom: $targetZoom');
+    try {
+      controller.move(center, targetZoom);
+      debugPrint('[MAP DEBUG] Camera final center set to: $center, Zoom: $targetZoom');
+    } catch (e) {
+      debugPrint('[MAP DEBUG] Controller move failed: $e');
     }
   }
 }

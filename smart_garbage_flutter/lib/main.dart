@@ -85,23 +85,34 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.recycling_rounded, size: 64, color: AppTheme.primary),
-            SizedBox(height: 24),
-            Text(
+            const Icon(Icons.recycling_rounded, size: 64, color: AppTheme.primary),
+            const SizedBox(height: 24),
+            const Text(
               AppConstants.appName,
               style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.onBackground,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.primary,
+                letterSpacing: -0.5,
               ),
             ),
-            SizedBox(height: 16),
-            CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2),
+            const SizedBox(height: 6),
+            Text(
+              AppConstants.appSubtitle,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.onBackground.withValues(alpha: 0.6),
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2),
           ],
         ),
       ),

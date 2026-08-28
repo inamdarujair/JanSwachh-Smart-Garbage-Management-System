@@ -363,7 +363,7 @@ class _WorkerAssignmentDetailScreenState extends ConsumerState<WorkerAssignmentD
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  complaint.address.isNotEmpty ? complaint.address : 'Mumbai Metropolitan Region',
+                                  complaint.address.isNotEmpty ? complaint.address : 'Thane District',
                                   style: const TextStyle(fontSize: 14, color: AppTheme.onBackground, fontWeight: FontWeight.w500),
                                 ),
                               ),

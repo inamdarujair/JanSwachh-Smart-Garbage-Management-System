@@ -79,6 +79,46 @@ class UserModel {
     );
   }
 
+  UserModel copyWith({
+    String? id,
+    String? name,
+    String? email,
+    String? role,
+    String? phone,
+    String? avatarUrl,
+    bool? isActive,
+    String? dutyStatus,
+    int? experience,
+    int? assignedGvpCount,
+    int? assignedComplaintCount,
+    int? completedTaskCount,
+    int? inProgressTaskCount,
+    int? pendingTaskCount,
+    int? completionRate,
+    String? workload,
+    DateTime? createdAt,
+  }) {
+    return UserModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      role: role ?? this.role,
+      phone: phone ?? this.phone,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      isActive: isActive ?? this.isActive,
+      dutyStatus: dutyStatus ?? this.dutyStatus,
+      experience: experience ?? this.experience,
+      assignedGvpCount: assignedGvpCount ?? this.assignedGvpCount,
+      assignedComplaintCount: assignedComplaintCount ?? this.assignedComplaintCount,
+      completedTaskCount: completedTaskCount ?? this.completedTaskCount,
+      inProgressTaskCount: inProgressTaskCount ?? this.inProgressTaskCount,
+      pendingTaskCount: pendingTaskCount ?? this.pendingTaskCount,
+      completionRate: completionRate ?? this.completionRate,
+      workload: workload ?? this.workload,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,

@@ -13,6 +13,6 @@ void main() {
     );
 
     // Verify splash screen appears initially
-    expect(find.text('Smart Garbage Management'), findsOneWidget);
+    expect(find.text('JanSwachh'), findsOneWidget);
   });
 }

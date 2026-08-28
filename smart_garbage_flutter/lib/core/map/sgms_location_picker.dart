@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../theme.dart';
 import 'sgms_base_map.dart';
 import 'sgms_map_config.dart';
+import 'jan_swachh_gvp_marker.dart';
 import 'sgms_map_utils.dart';
 
 class SgmsLocationPicker extends StatefulWidget {
@@ -33,7 +34,7 @@ class _SgmsLocationPickerState extends State<SgmsLocationPicker> {
     _selectedLocation = (widget.initialLocation != null &&
             SgmsMapUtils.isValidLatLng(widget.initialLocation!.latitude, widget.initialLocation!.longitude))
         ? widget.initialLocation!
-        : SgmsMapConfig.mumbaiCenter;
+        : SgmsMapConfig.thaneCenter;
 
     debugPrint('[LOCATION-PICKER] Opened');
     debugPrint('[LOCATION-PICKER] Center: ${_selectedLocation.latitude}, ${_selectedLocation.longitude}');
@@ -54,9 +55,9 @@ class _SgmsLocationPickerState extends State<SgmsLocationPicker> {
         );
         if (SgmsMapUtils.isValidLatLng(position.latitude, position.longitude)) {
           final userPoint = LatLng(position.latitude, position.longitude);
-          // If within ~100km of Mumbai, center on user location
+          // If within ~100km of Thane, center on user location
           const Distance distance = Distance();
-          final d = distance.as(LengthUnit.Kilometer, userPoint, SgmsMapConfig.mumbaiCenter);
+          final d = distance.as(LengthUnit.Kilometer, userPoint, SgmsMapConfig.thaneCenter);
           if (d <= 100.0) {
             if (mounted) {
               setState(() {
@@ -70,7 +71,7 @@ class _SgmsLocationPickerState extends State<SgmsLocationPicker> {
         }
       }
     } catch (e) {
-      debugPrint('[LOCATION-PICKER] GPS check fallback to Mumbai: $e');
+      debugPrint('[LOCATION-PICKER] GPS check fallback to Thane: $e');
     } finally {
       if (mounted) setState(() => _isLocating = false);
     }
@@ -114,40 +115,10 @@ class _SgmsLocationPickerState extends State<SgmsLocationPicker> {
           ),
 
           // Center Location Target Pin
-          Center(
+          const Center(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 36.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: AppTheme.error,
-                      shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
-                    ),
-                    child: const Icon(
-                      Icons.delete_forever_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  Container(
-                    width: 4,
-                    height: 14,
-                    color: AppTheme.error,
-                  ),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: Colors.black45,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ),
+              padding: EdgeInsets.only(bottom: 48.0),
+              child: JanSwachhGvpMarker(isSelected: true),
             ),
           ),
 

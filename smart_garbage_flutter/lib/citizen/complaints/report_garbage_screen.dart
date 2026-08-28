@@ -60,17 +60,16 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
     'Other'
   ];
 
-  final List<LocationSearchResult> _mumbaiHubs = [
-    LocationSearchResult(title: 'Bandra West', address: 'Bandra West, Mumbai, Maharashtra, India', latitude: 19.0596, longitude: 72.8295),
-    LocationSearchResult(title: 'Colaba Causeway', address: 'Colaba, Mumbai, Maharashtra, India', latitude: 18.9067, longitude: 72.8147),
-    LocationSearchResult(title: 'Andheri East', address: 'Andheri East, Mumbai, Maharashtra, India', latitude: 19.1136, longitude: 72.8697),
-    LocationSearchResult(title: 'Dadar West', address: 'Dadar West, Mumbai, Maharashtra, India', latitude: 19.0178, longitude: 72.8478),
-    LocationSearchResult(title: 'Powai Lake', address: 'Powai, Mumbai, Maharashtra, India', latitude: 19.1176, longitude: 72.9060),
-    LocationSearchResult(title: 'Kurla West', address: 'Kurla West, Mumbai, Maharashtra, India', latitude: 19.0726, longitude: 72.8845),
-    LocationSearchResult(title: 'Ghatkopar East', address: 'Ghatkopar East, Mumbai, Maharashtra, India', latitude: 19.0860, longitude: 72.9080),
-    LocationSearchResult(title: 'Marine Drive', address: 'Marine Drive, Mumbai, Maharashtra, India', latitude: 18.9440, longitude: 72.8230),
-    LocationSearchResult(title: 'Worli Naka', address: 'Worli, Mumbai, Maharashtra, India', latitude: 19.0166, longitude: 72.8168),
-    LocationSearchResult(title: 'Borivali West', address: 'Borivali West, Mumbai, Maharashtra, India', latitude: 19.2307, longitude: 72.8567),
+  final List<LocationSearchResult> _thaneHubs = [
+    LocationSearchResult(title: 'Majiwada Manpada', address: 'Majiwada, Thane, Maharashtra, India', latitude: 19.2122, longitude: 72.9796),
+    LocationSearchResult(title: 'Naupada Kopri', address: 'Naupada Kopri, Thane, Maharashtra, India', latitude: 19.2107, longitude: 72.9828),
+    LocationSearchResult(title: 'Diva Station Road', address: 'Diva, Thane, Maharashtra, India', latitude: 19.1869, longitude: 73.0415),
+    LocationSearchResult(title: 'Uthalsar', address: 'Uthalsar, Thane, Maharashtra, India', latitude: 19.2028, longitude: 72.9696),
+    LocationSearchResult(title: 'Kalwa Naka', address: 'Kalwa, Thane, Maharashtra, India', latitude: 19.2070, longitude: 73.0060),
+    LocationSearchResult(title: 'Lokmanya Nagar', address: 'Lokmanya Sawarkar Nagar, Thane, Maharashtra, India', latitude: 19.2081, longitude: 72.9621),
+    LocationSearchResult(title: 'Wagle Estate', address: 'Wagle, Thane, Maharashtra, India', latitude: 19.1954, longitude: 72.9512),
+    LocationSearchResult(title: 'Mumbra', address: 'Mumbra, Thane, Maharashtra, India', latitude: 19.1742, longitude: 73.0205),
+    LocationSearchResult(title: 'Vartak Nagar', address: 'Vartak Nagar, Thane, Maharashtra, India', latitude: 19.2185, longitude: 72.9658),
   ];
 
   @override
@@ -123,7 +122,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
           if (addressObj != null) {
             final parts = <String>[];
             final road = addressObj['road'] ?? addressObj['suburb'] ?? addressObj['neighbourhood'] ?? addressObj['residential'];
-            final city = addressObj['city'] ?? addressObj['town'] ?? addressObj['city_district'] ?? 'Mumbai';
+            final city = addressObj['city'] ?? addressObj['town'] ?? addressObj['city_district'] ?? 'Thane';
             final state = addressObj['state'] ?? 'Maharashtra';
             final country = addressObj['country'] ?? 'India';
 
@@ -139,7 +138,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
         }
       }
     } catch (_) {}
-    return 'Mumbai, Maharashtra, India';
+    return 'Thane, Maharashtra, India';
   }
 
   Future<void> _getCurrentLocation() async {
@@ -201,8 +200,8 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
   }
 
   void _openMapPicker() async {
-    final initialLat = (_latitude != null && _latitude!.isFinite) ? _latitude! : SgmsMapConfig.mumbaiCenter.latitude;
-    final initialLng = (_longitude != null && _longitude!.isFinite) ? _longitude! : SgmsMapConfig.mumbaiCenter.longitude;
+    final initialLat = (_latitude != null && _latitude!.isFinite) ? _latitude! : SgmsMapConfig.thaneCenter.latitude;
+    final initialLng = (_longitude != null && _longitude!.isFinite) ? _longitude! : SgmsMapConfig.thaneCenter.longitude;
 
     LatLng? selectedLatLng;
 
@@ -234,7 +233,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
 
   void _openSearchDialog() {
     final searchController = TextEditingController();
-    List<LocationSearchResult> filteredHubs = List.from(_mumbaiHubs);
+    List<LocationSearchResult> filteredHubs = List.from(_thaneHubs);
     bool isSearchingApi = false;
 
     showDialog(
@@ -242,7 +241,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSearchState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Search Location in Mumbai', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          title: const Text('Search Location in Thane District', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -251,21 +250,21 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
                 TextField(
                   controller: searchController,
                   decoration: const InputDecoration(
-                    hintText: 'Search Bandra, Colaba, Dadar...',
+                    hintText: 'Search Majiwada, Kalwa, Naupada, Diva...',
                     prefixIcon: Icon(Icons.search_rounded),
                   ),
                   onChanged: (query) async {
                     final q = query.trim().toLowerCase();
                     if (q.isEmpty) {
                       setSearchState(() {
-                        filteredHubs = List.from(_mumbaiHubs);
+                        filteredHubs = List.from(_thaneHubs);
                         isSearchingApi = false;
                       });
                       return;
                     }
 
                     // Local filter first
-                    final localMatches = _mumbaiHubs.where((h) => h.title.toLowerCase().contains(q) || h.address.toLowerCase().contains(q)).toList();
+                    final localMatches = _thaneHubs.where((h) => h.title.toLowerCase().contains(q) || h.address.toLowerCase().contains(q)).toList();
 
                     setSearchState(() {
                       filteredHubs = localMatches;
@@ -280,7 +279,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
                           'https://nominatim.openstreetmap.org/search',
                           queryParameters: {
                             'format': 'json',
-                            'q': '$q, Mumbai',
+                            'q': '$q, Thane',
                             'limit': 5,
                           },
                           options: Options(headers: {'User-Agent': 'SGMS-SmartCityApp/1.0'}),
@@ -456,7 +455,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
         description: _descriptionController.text.trim(),
         latitude: _latitude!,
         longitude: _longitude!,
-        address: _selectedAddress ?? 'Mumbai, Maharashtra',
+        address: _selectedAddress ?? 'Thane, Maharashtra',
         imagePath: _imageFile!.path,
       );
 

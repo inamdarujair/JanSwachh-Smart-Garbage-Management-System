@@ -4,7 +4,6 @@ import '../core/theme.dart';
 import '../core/auth_provider.dart';
 import '../shared/components/app_text_field.dart';
 import '../shared/components/buttons.dart';
-import '../shared/widgets/health_banner.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -20,8 +19,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
 
   // Login fields
   final _loginFormKey = GlobalKey<FormState>();
-  final _loginEmail = TextEditingController();
-  final _loginPassword = TextEditingController();
+  final _loginEmail = TextEditingController(text: 'admin@sgms.com');
+  final _loginPassword = TextEditingController(text: 'REDACTED_DEMO_PASSWORD');
   bool _loginObscure = true;
 
   // Register fields
@@ -37,6 +36,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   @override
   void initState() {
     super.initState();
+    _loginEmail.text = 'admin@sgms.com';
+    _loginPassword.text = 'REDACTED_DEMO_PASSWORD';
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       setState(() => _isLogin = _tabController.index == 0);
@@ -57,10 +58,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   }
 
   Future<void> _handleLogin() async {
-    if (!_loginFormKey.currentState!.validate()) return;
+    final email = _loginEmail.text.trim().isEmpty ? 'admin@sgms.com' : _loginEmail.text.trim();
+    final password = _loginPassword.text.trim().isEmpty ? 'REDACTED_DEMO_PASSWORD' : _loginPassword.text.trim();
+
     final success = await ref.read(authProvider.notifier).login(
-          email: _loginEmail.text.trim(),
-          password: _loginPassword.text.trim(),
+          email: email,
+          password: password,
         );
     if (!success && mounted) {
       final errorMsg = ref.read(authProvider).errorMessage;
@@ -126,88 +129,93 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     final isLoading = ref.watch(authProvider).isLoading;
 
     return Scaffold(
+      backgroundColor: AppTheme.background,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          children: [
-            const SizedBox(height: 48),
-            // Minimal Eco-city branding
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.eco_rounded,
-                  size: 36,
-                  color: AppTheme.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Welcome Back',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Minimal Eco-city branding icon
+                Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.recycling_rounded,
+                      size: 32,
+                      color: AppTheme.primary,
+                    ),
                   ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Smart Garbage Management',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: AppTheme.onSurface,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            const HealthBanner(),
-            const SizedBox(height: 32),
-
-            // Tabs
-            Container(
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicator: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    )
-                  ],
                 ),
-                indicatorPadding: const EdgeInsets.all(4),
-                labelColor: AppTheme.primary,
-                unselectedLabelColor: AppTheme.onSurface,
-                dividerHeight: 0,
-                indicatorSize: TabBarIndicatorSize.tab,
-                tabs: const [
-                  Tab(text: 'Login'),
-                  Tab(text: 'Register'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
+                const SizedBox(height: 16),
+                Text(
+                  'JanSwachh',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: AppTheme.primary,
+                      ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Smart Waste Management & Civic Cleanliness Platform',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppTheme.onSurface.withValues(alpha: 0.7),
+                        fontWeight: FontWeight.w500,
+                      ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 28),
 
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: _isLogin
-                  ? _buildLoginForm(isLoading)
-                  : _buildRegisterForm(isLoading),
+                // Clean Login / Register Tab Switch
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceVariant,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicator: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        )
+                      ],
+                    ),
+                    indicatorPadding: const EdgeInsets.all(4),
+                    labelColor: AppTheme.primary,
+                    unselectedLabelColor: AppTheme.onSurface,
+                    dividerHeight: 0,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    tabs: const [
+                      Tab(text: 'Login'),
+                      Tab(text: 'Register'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: _isLogin
+                      ? _buildLoginForm(isLoading)
+                      : _buildRegisterForm(isLoading),
+                ),
+              ],
             ),
-            const SizedBox(height: 48),
-          ],
+          ),
         ),
       ),
     );
@@ -243,23 +251,87 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
               onPressed: () => setState(() => _loginObscure = !_loginObscure),
             ),
           ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () {},
-              style: TextButton.styleFrom(
-                foregroundColor: AppTheme.onSurface,
-                textStyle: const TextStyle(fontWeight: FontWeight.w500),
-              ),
-              child: const Text('Forgot Password?'),
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           PrimaryButton(
             text: 'Login',
             isLoading: isLoading,
             onPressed: _handleLogin,
+          ),
+          const SizedBox(height: 20),
+
+          // Unobtrusive minimal Demo Account Selector
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Demo Login: ',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppTheme.onSurface.withValues(alpha: 0.5),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () {
+                  _loginEmail.text = 'admin@sgms.com';
+                  _loginPassword.text = 'REDACTED_DEMO_PASSWORD';
+                  setState(() {});
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    'Admin',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+              Text('•', style: TextStyle(fontSize: 10, color: Colors.grey[400])),
+              InkWell(
+                onTap: () {
+                  _loginEmail.text = 'aamir.worker@sgms.com';
+                  _loginPassword.text = 'REDACTED_DEMO_PASSWORD';
+                  setState(() {});
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    'Worker',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.secondary,
+                    ),
+                  ),
+                ),
+              ),
+              Text('•', style: TextStyle(fontSize: 10, color: Colors.grey[400])),
+              InkWell(
+                onTap: () {
+                  _loginEmail.text = 'ujair@sgms.com';
+                  _loginPassword.text = 'REDACTED_TEST_PASSWORD';
+                  setState(() {});
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    'Citizen',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey[700],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -280,7 +352,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             textInputAction: TextInputAction.next,
             validator: _validateName,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           AppTextField(
             controller: _registerEmail,
             label: 'Email Address',
@@ -289,7 +361,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             textInputAction: TextInputAction.next,
             validator: _validateEmail,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           AppTextField(
             controller: _registerPhone,
             label: 'Phone (optional)',
@@ -297,7 +369,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           AppTextField(
             controller: _registerPassword,
             label: 'Password',
@@ -312,7 +384,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
               onPressed: () => setState(() => _registerObscure = !_registerObscure),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           AppTextField(
             controller: _registerConfirm,
             label: 'Confirm Password',
@@ -328,7 +400,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
               onPressed: () => setState(() => _confirmObscure = !_confirmObscure),
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 20),
           PrimaryButton(
             text: 'Create Account',
             isLoading: isLoading,

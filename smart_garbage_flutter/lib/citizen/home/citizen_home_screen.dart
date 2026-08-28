@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/constants.dart';
 import '../../core/theme.dart';
 import '../../core/auth_provider.dart';
-import '../../shared/components/app_card.dart';
 import '../../shared/components/section_header.dart';
 import '../../shared/components/status_badge.dart';
 import '../../shared/providers/complaint_provider.dart';
@@ -115,10 +115,8 @@ class CitizenHomeScreen extends ConsumerWidget {
                   CircleAvatar(
                     backgroundColor: Colors.white.withValues(alpha: 0.2),
                     radius: 20,
-                    backgroundImage: (user?.avatarUrl != null && user!.avatarUrl!.startsWith('http'))
-                        ? NetworkImage(user.avatarUrl!)
-                        : null,
-                    child: (user?.avatarUrl == null || !user!.avatarUrl!.startsWith('http'))
+                    backgroundImage: AppConstants.getAvatarProvider(user?.avatarUrl),
+                    child: AppConstants.getAvatarProvider(user?.avatarUrl) == null
                         ? Text(
                             user?.name.isNotEmpty == true ? user!.name.substring(0, 1).toUpperCase() : 'C',
                             style: const TextStyle(

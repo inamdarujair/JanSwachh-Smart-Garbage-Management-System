@@ -18,7 +18,7 @@ class SgmsBaseMap extends StatefulWidget {
   const SgmsBaseMap({
     super.key,
     required this.mapController,
-    this.initialCenter = SgmsMapConfig.mumbaiCenter,
+    this.initialCenter = SgmsMapConfig.thaneCenter,
     this.initialZoom = SgmsMapConfig.defaultZoom,
     this.children = const [],
     this.onTap,
@@ -127,7 +127,7 @@ class _SgmsBaseMapState extends State<SgmsBaseMap> {
                             widget.onRecenter!();
                           } else {
                             try {
-                              widget.mapController.move(SgmsMapConfig.mumbaiCenter, SgmsMapConfig.defaultZoom);
+                              widget.mapController.move(SgmsMapConfig.thaneCenter, SgmsMapConfig.defaultZoom);
                             } catch (e) {
                               debugPrint('[SGMS-MAP] Controller not ready: $e');
                             }

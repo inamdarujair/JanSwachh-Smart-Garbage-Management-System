@@ -9,6 +9,7 @@ import '../../shared/models/gvp_model.dart';
 import '../../shared/providers/gvp_provider.dart';
 import '../../core/theme.dart';
 import '../../core/map/sgms_map_config.dart';
+import '../../core/map/jan_swachh_gvp_marker.dart';
 import 'gvp_work_details_screen.dart';
 
 class WorkerGVPScreen extends ConsumerWidget {
@@ -231,15 +232,8 @@ class _WorkerGVPCard extends StatelessWidget {
                         ),
                         MarkerLayer(
                           markers: [
-                            Marker(
+                            JanSwachhGvpMarker.buildMarker(
                               point: LatLng(lat, lng),
-                              width: 40,
-                              height: 40,
-                              child: const Icon(
-                                Icons.location_on_rounded,
-                                color: AppTheme.error,
-                                size: 40,
-                              ),
                             ),
                           ],
                         ),

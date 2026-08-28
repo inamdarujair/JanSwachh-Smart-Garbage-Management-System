@@ -1,4 +1,6 @@
-/// App-wide constants for SGMS.
+import 'package:flutter/widgets.dart';
+
+/// App-wide constants for JanSwachh.
 /// API base URL is set via --dart-define=API_BASE_URL=... at build time.
 /// Falls back to localhost for development.
 class AppConstants {
@@ -6,11 +8,24 @@ class AppConstants {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://192.168.31.9:5000',
+    defaultValue: 'http://10.0.2.2:5000',
   );
 
-  static const String appName = 'Smart Garbage Management';
+  static const String appName = 'JanSwachh';
+  static const String appSubtitle = 'Smart Waste Management & Civic Cleanliness Platform';
   static const String appVersion = '1.0.0';
+
+  static ImageProvider? getAvatarProvider(String? avatarUrl) {
+    if (avatarUrl == null || avatarUrl.trim().isEmpty) return null;
+    final url = avatarUrl.trim();
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return NetworkImage(url);
+    }
+    if (url.startsWith('/')) {
+      return NetworkImage('$apiBaseUrl$url');
+    }
+    return NetworkImage('$apiBaseUrl/$url');
+  }
 
   // JWT storage keys
   static const String accessTokenKey = 'sgms_access_token';

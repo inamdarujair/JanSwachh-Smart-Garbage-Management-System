@@ -11,6 +11,7 @@ import '../../shared/api/gvp_api.dart';
 import '../../shared/models/user_model.dart';
 import '../../core/theme.dart';
 import '../../core/map/sgms_map_config.dart';
+import '../../core/map/jan_swachh_gvp_marker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -295,15 +296,8 @@ class _GVPCard extends ConsumerWidget {
                   ),
                   MarkerLayer(
                     markers: [
-                      Marker(
+                      JanSwachhGvpMarker.buildMarker(
                         point: LatLng(lat, lng),
-                        width: 40,
-                        height: 40,
-                        child: const Icon(
-                          Icons.location_on_rounded,
-                          color: AppTheme.error,
-                          size: 40,
-                        ),
                       ),
                     ],
                   ),

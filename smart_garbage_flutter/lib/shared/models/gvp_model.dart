@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'user_model.dart';
 import 'complaint_model.dart';
 
@@ -124,6 +125,89 @@ class GVPModel {
       return (assignedWorker as UserModel).name;
     }
     return null;
+  }
+
+  GVPExcelMetadata get parsedNotes => GVPExcelMetadata.fromNotes(notes);
+
+  String get ward => parsedNotes.wardNumber != 'Not available' && parsedNotes.wardNumber.isNotEmpty ? parsedNotes.wardNumber : 'N/A';
+  String get prabhagSamiti => parsedNotes.prabhagSamitiName != 'Not available' && parsedNotes.prabhagSamitiName.isNotEmpty ? parsedNotes.prabhagSamitiName : 'Thane';
+
+  Map<String, dynamic> toJson() => {
+        '_id': id,
+        'location': {'type': 'Point', 'coordinates': [location.longitude, location.latitude]},
+        'address': address,
+        'status': status,
+        'severity': severity,
+        'complaintCount': complaintCount,
+      };
+}
+
+/// Parsed Excel dataset metadata stored in notes
+class GVPExcelMetadata {
+  final String sNo;
+  final String prabhagSamitiName;
+  final String wardNumber;
+  final String typeOfArea;
+  final String gvpAgeMonths;
+  final String quantityOfWasteRemovedKg;
+  final String typeOfWasteCollected;
+  final String noOfCitizensParticipated;
+  final String workStatus;
+  final String dateOfGvpDriveSchedule;
+
+  GVPExcelMetadata({
+    required this.sNo,
+    required this.prabhagSamitiName,
+    required this.wardNumber,
+    required this.typeOfArea,
+    required this.gvpAgeMonths,
+    required this.quantityOfWasteRemovedKg,
+    required this.typeOfWasteCollected,
+    required this.noOfCitizensParticipated,
+    required this.workStatus,
+    required this.dateOfGvpDriveSchedule,
+  });
+
+  factory GVPExcelMetadata.fromNotes(String notesRaw) {
+    if (notesRaw.isEmpty) return _empty();
+    try {
+      final Map<String, dynamic> json = jsonDecode(notesRaw);
+      return GVPExcelMetadata(
+        sNo: _cleanValue(json['sNo']),
+        prabhagSamitiName: _cleanValue(json['prabhagSamitiName']),
+        wardNumber: _cleanValue(json['wardNumber']),
+        typeOfArea: _cleanValue(json['typeOfArea']),
+        gvpAgeMonths: _cleanValue(json['gvpAgeMonths']),
+        quantityOfWasteRemovedKg: _cleanValue(json['quantityOfWasteRemovedKg']),
+        typeOfWasteCollected: _cleanValue(json['typeOfWasteCollected']),
+        noOfCitizensParticipated: _cleanValue(json['noOfCitizensParticipated']),
+        workStatus: _cleanValue(json['workStatus']),
+        dateOfGvpDriveSchedule: _cleanValue(json['dateOfGvpDriveSchedule']),
+      );
+    } catch (_) {
+      return _empty();
+    }
+  }
+
+  static String _cleanValue(dynamic val) {
+    if (val == null) return 'Not available';
+    final str = val.toString().trim();
+    return str.isEmpty ? 'Not available' : str;
+  }
+
+  static GVPExcelMetadata _empty() {
+    return GVPExcelMetadata(
+      sNo: 'Not available',
+      prabhagSamitiName: 'Not available',
+      wardNumber: 'Not available',
+      typeOfArea: 'Not available',
+      gvpAgeMonths: 'Not available',
+      quantityOfWasteRemovedKg: 'Not available',
+      typeOfWasteCollected: 'Not available',
+      noOfCitizensParticipated: 'Not available',
+      workStatus: 'Not available',
+      dateOfGvpDriveSchedule: 'Not available',
+    );
   }
 }
 

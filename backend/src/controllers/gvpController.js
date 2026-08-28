@@ -147,14 +147,18 @@ const getGVPs = async (req, res, next) => {
         if (gvp.sourceComplaints && gvp.sourceComplaints.length > 0) {
           complaints = await Complaint.find({ _id: { $in: gvp.sourceComplaints } }).select('status');
         } else if (gvp.location && gvp.location.coordinates) {
-          complaints = await Complaint.find({
-            location: {
-              $nearSphere: {
-                $geometry: gvp.location,
-                $maxDistance: 2000,
+          try {
+            complaints = await Complaint.find({
+              location: {
+                $nearSphere: {
+                  $geometry: gvp.location,
+                  $maxDistance: 2000,
+                },
               },
-            },
-          }).select('status');
+            }).select('status');
+          } catch (geoErr) {
+            complaints = [];
+          }
         }
 
         const resolved = complaints.filter((c) => c.status === 'Resolved').length;

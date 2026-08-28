@@ -1,5 +1,5 @@
 name: smart_garbage_management
-description: AI Smart Garbage Management System — Citizen, Worker, and Admin in one APK.
+description: JanSwachh — Smart Waste Management & Civic Cleanliness Platform.
 publish_to: "none"
 version: 1.0.0+1
 
@@ -15,6 +15,7 @@ dependencies:
 
   # Networking
   dio: ^5.4.3+1
+  http: ^1.2.0
 
   # Navigation
   go_router: ^14.2.7

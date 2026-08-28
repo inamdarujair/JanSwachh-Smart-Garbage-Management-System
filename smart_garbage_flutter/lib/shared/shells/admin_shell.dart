@@ -6,6 +6,7 @@ import '../../admin/complaint_review/complaint_review_screen.dart';
 import '../../admin/worker_manager/worker_manager_screen.dart';
 import '../../admin/map/admin_map_screen.dart';
 import '../../admin/profile/admin_profile_screen.dart';
+import '../../admin/routes/admin_routes_screen.dart';
 import '../../core/auth_provider.dart';
 import '../../core/theme.dart';
 
@@ -25,6 +26,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     ComplaintReviewScreen(),
     WorkerManagerScreen(),
     AdminMapScreen(),
+    AdminRoutesScreen(),
   ];
 
   Future<void> _logout() async {
@@ -192,6 +194,11 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                   icon: Icon(Icons.map_outlined),
                   activeIcon: Icon(Icons.map_rounded),
                   label: 'Maps',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.alt_route_outlined),
+                  activeIcon: Icon(Icons.alt_route_rounded),
+                  label: 'Routes',
                 ),
               ],
             ),

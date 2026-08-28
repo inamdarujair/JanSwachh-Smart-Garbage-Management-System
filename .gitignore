@@ -55,3 +55,8 @@ venv/
 .venv/
 env/
 ENV/
+
+# Temporary Backups & Checkpoints
+backend/data/gvps_backup_before_migration.json
+phase2_progress_checkpoint.md
+

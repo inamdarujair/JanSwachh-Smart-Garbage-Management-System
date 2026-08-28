@@ -5,7 +5,6 @@ import '../../citizen/complaint_track/complaint_track_screen.dart';
 import '../../citizen/chatbot/chatbot_screen.dart';
 import '../../citizen/complaints/report_garbage_screen.dart';
 import '../../citizen/map/citizen_map_screen.dart';
-import '../../core/auth_provider.dart';
 import '../../core/theme.dart';
 
 class CitizenShell extends ConsumerStatefulWidget {

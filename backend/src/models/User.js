@@ -53,6 +53,10 @@ const userSchema = new mongoose.Schema(
       enum: ['ON_DUTY', 'OFF_DUTY'],
       default: 'ON_DUTY',
     },
+    avatarUrl: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,

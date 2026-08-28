@@ -6,9 +6,11 @@ const complaintRouter = require('./complaintRoutes');
 const gvpRouter = require('./gvpRoutes');
 const verificationRouter = require('./verificationRoutes');
 const configRouter = require('./configRoutes');
+const routeRouter = require('./routeRoutes');
 const stubRouter = require('./stubRouter');
 const chatbotRouter = require('./chatbotRoutes');
 const { protect, authorize } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 const User = require('../models/User');
 
 // Health check (public)
@@ -268,8 +270,54 @@ router.put('/api/users/profile', protect, async (req, res, next) => {
     }
 
     if (name) user.name = name;
-    if (avatarUrl) user.avatarUrl = avatarUrl;
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl;
 
+    await user.save();
+
+    const updatedUser = user.toObject();
+    updatedUser.id = updatedUser._id.toString();
+    delete updatedUser.password;
+
+    res.status(200).json({ success: true, user: updatedUser });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Upload profile photo
+router.post('/api/users/profile/photo', protect, upload.single('photo'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'Please upload an image file' });
+    }
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    const imageUrl = req.file.path ? (req.file.path.startsWith('http') ? req.file.path : `/uploads/${req.file.filename}`) : `/uploads/${req.file.filename}`;
+    user.avatarUrl = imageUrl;
+    await user.save();
+
+    const updatedUser = user.toObject();
+    updatedUser.id = updatedUser._id.toString();
+    delete updatedUser.password;
+
+    res.status(200).json({ success: true, user: updatedUser });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Remove profile photo
+router.delete('/api/users/profile/photo', protect, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    user.avatarUrl = null;
     await user.save();
 
     const updatedUser = user.toObject();
@@ -317,8 +365,9 @@ router.put('/api/users/change-password', protect, async (req, res, next) => {
 
 router.use('/api/complaints', complaintRouter);
 router.use('/api/gvp', gvpRouter);
+router.use('/api/gvps', gvpRouter);
 router.use('/api/assignments', stubRouter('assignments', 'Phase 5'));
-router.use('/api/routes', stubRouter('routes', 'Phase 7'));
+router.use('/api/routes', routeRouter);
 router.use('/api/cctv', stubRouter('cctv', 'Phase 9'));
 router.use('/api/weather', stubRouter('weather', 'Phase 7'));
 router.use('/api/notifications', stubRouter('notifications', 'Phase 7'));

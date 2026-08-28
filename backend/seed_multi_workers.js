@@ -14,9 +14,11 @@ const workersData = [
   { name: 'Sneha Joshi', email: 'sneha.worker@sgms.com', password: 'REDACTED_DEMO_PASSWORD', role: 'worker', experience: 3 },
 ];
 
+const connectDB = require('./src/config/db');
+
 async function seedMultiWorkers() {
   try {
-    await mongoose.connect(MONGO_URI);
+    await connectDB();
     console.log('Connected to MongoDB for Multi-Worker seeding...');
 
     // 1. Seed or find workers
@@ -39,8 +41,8 @@ async function seedMultiWorkers() {
     }
 
     // 2. Fetch active GVPs and distribute them among workers
-    const gvps = await GVP.find({ notes: { $regex: /^Demo GVP/ } }).sort({ createdAt: 1 });
-    console.log(`Found ${gvps.length} demo GVPs to assign.`);
+    const gvps = await GVP.find({ status: 'active' }).sort({ createdAt: 1 });
+    console.log(`Found ${gvps.length} active Thane GVPs for sample worker assignment.`);
 
     if (gvps.length >= 18) {
       // Distribution: 4, 4, 3, 4, 3

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:intl/intl.dart';
 import '../../core/theme.dart';
 import '../../core/map/sgms_map_config.dart';
 import '../../core/map/sgms_map_utils.dart';
 import '../../core/map/sgms_base_map.dart';
+import '../../core/map/jan_swachh_gvp_marker.dart';
 import '../../core/map/sgms_heatmap_layer.dart';
-import '../../shared/components/status_badge.dart';
+import '../../shared/components/gvp_detail_modal_sheet.dart';
 import '../../shared/models/density_model.dart';
 import '../../shared/models/gvp_model.dart';
 import '../../shared/providers/gvp_provider.dart';
@@ -24,11 +24,22 @@ class CitizenMapScreen extends ConsumerStatefulWidget {
 class _CitizenMapScreenState extends ConsumerState<CitizenMapScreen> {
   final MapController _heatmapMapController = MapController();
   final MapController _gvpMapController = MapController();
-  int _selectedView = 0; // 0 = Cleanliness Hotspots Heatmap (Default), 1 = GVP Map
+  int _selectedView = 1; // 1 = GVP Map (Default so map opens on Thane GVP dataset), 0 = Cleanliness Hotspots
+  bool _isGvpMapReady = false;
 
   @override
   void initState() {
     super.initState();
+    debugPrint('[MAP DEBUG] CitizenMapScreen initState: Initial center: ${SgmsMapConfig.thaneCenter}, Initial zoom: 13.0');
+  }
+
+  void _checkAndFitGvpCamera(List<LatLng> points) {
+    if (_isGvpMapReady && points.isNotEmpty) {
+      debugPrint('[MAP DEBUG] CitizenMapScreen: Both Map Engine and GVP Points ready (${points.length} points). Executing camera fit.');
+      SgmsMapUtils.fitMapCamera(_gvpMapController, points, screenName: 'CitizenMapScreen');
+    } else {
+      debugPrint('[MAP DEBUG] CitizenMapScreen: Waiting readiness -> MapEngineReady: $_isGvpMapReady, PointsCount: ${points.length}');
+    }
   }
 
   void _showPublicZoneDetails(DensityZoneModel zone) {
@@ -146,109 +157,7 @@ class _CitizenMapScreenState extends ConsumerState<CitizenMapScreen> {
   }
 
   void _showGVPDetails(GVPModel gvp) {
-    final lat = gvp.location.latitude;
-    final lng = gvp.location.longitude;
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                gvp.title,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_rounded, size: 16, color: AppTheme.primary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      gvp.address.isNotEmpty ? gvp.address : 'Mumbai',
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  StatusBadge(text: gvp.status, type: _getStatusBadgeType(gvp.status)),
-                  StatusBadge(text: gvp.severity, type: _getSeverityBadgeType(gvp.severity)),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceVariant,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.report_rounded, color: AppTheme.onBackground, size: 20),
-                    const SizedBox(width: 8),
-                    Text('${gvp.complaintCount} Complaints Reported', style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.onBackground)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Coordinates: ${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Close'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  BadgeType _getStatusBadgeType(String status) {
-    switch (status.toLowerCase()) {
-      case 'active': return BadgeType.success;
-      case 'recommended': return BadgeType.warning;
-      case 'rejected': return BadgeType.error;
-      default: return BadgeType.neutral;
-    }
-  }
-
-  BadgeType _getSeverityBadgeType(String severity) {
-    switch (severity.toLowerCase()) {
-      case 'critical': return BadgeType.error;
-      case 'high': return BadgeType.warning;
-      case 'medium': return BadgeType.info;
-      default: return BadgeType.neutral;
-    }
-  }
-
-  Color _getGvpMarkerColor(String severity) {
-    switch (severity.toLowerCase()) {
-      case 'critical': return Colors.red;
-      case 'high': return Colors.orange;
-      case 'medium': return Colors.teal;
-      default: return Colors.blue;
-    }
+    GvpDetailModalSheet.show(context, gvp);
   }
 
   void _handleMapTap(LatLng point, List<DensityZoneModel> zones) {
@@ -289,7 +198,7 @@ class _CitizenMapScreenState extends ConsumerState<CitizenMapScreen> {
                     data: (densityData) {
                       return SgmsBaseMap(
                         mapController: _heatmapMapController,
-                        initialCenter: SgmsMapConfig.mumbaiCenter,
+                        initialCenter: SgmsMapConfig.thaneCenter,
                         initialZoom: SgmsMapConfig.defaultZoom,
                         onTap: (tapPos, point) => _handleMapTap(point, densityData.zones),
                         children: [
@@ -306,57 +215,37 @@ class _CitizenMapScreenState extends ConsumerState<CitizenMapScreen> {
                     builder: (context, ref, child) {
                       final gvpState = ref.watch(gvpListProvider);
                       List<Marker> gvpMarkers = [];
+                      List<LatLng> gvpPoints = [];
                       if (gvpState.hasValue && gvpState.value != null) {
                         for (var gvp in gvpState.value!) {
                           final lat = gvp.location.latitude;
                           final lng = gvp.location.longitude;
                           if (SgmsMapUtils.isValidLatLng(lat, lng)) {
+                            gvpPoints.add(LatLng(lat, lng));
                             gvpMarkers.add(
-                              Marker(
+                              JanSwachhGvpMarker.buildMarker(
                                 point: LatLng(lat, lng),
-                                width: 48,
-                                height: 48,
-                                child: GestureDetector(
-                                  onTap: () => _showGVPDetails(gvp),
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.location_on_rounded,
-                                        color: _getGvpMarkerColor(gvp.severity),
-                                        size: 44,
-                                      ),
-                                      Positioned(
-                                        top: 4,
-                                        child: Container(
-                                          padding: const EdgeInsets.all(3),
-                                          decoration: const BoxDecoration(
-                                            color: Colors.white,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            '${gvp.complaintCount}',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              color: _getGvpMarkerColor(gvp.severity),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                onTap: () => _showGVPDetails(gvp),
                               ),
                             );
                           }
+                        }
+                        if (gvpPoints.isNotEmpty) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            _checkAndFitGvpCamera(gvpPoints);
+                          });
                         }
                       }
 
                       return SgmsBaseMap(
                         mapController: _gvpMapController,
-                        initialCenter: SgmsMapConfig.mumbaiCenter,
-                        initialZoom: SgmsMapConfig.defaultZoom,
+                        initialCenter: SgmsMapConfig.thaneCenter,
+                        initialZoom: 13.0,
+                        onMapReady: () {
+                          debugPrint('[MAP DEBUG] CitizenMapScreen onMapReady fired.');
+                          _isGvpMapReady = true;
+                          _checkAndFitGvpCamera(gvpPoints);
+                        },
                         children: [MarkerLayer(markers: gvpMarkers)],
                       );
                     },
@@ -412,7 +301,7 @@ class _CitizenMapScreenState extends ConsumerState<CitizenMapScreen> {
                             child: IconButton(
                               icon: const Icon(Icons.refresh_rounded, color: AppTheme.primary, size: 20),
                               onPressed: () {
-                                ref.refresh(publicDensityDataProvider);
+                                ref.invalidate(publicDensityDataProvider);
                                 if (_selectedView == 1) {
                                   ref.read(gvpListProvider.notifier).fetchGVPs();
                                 }

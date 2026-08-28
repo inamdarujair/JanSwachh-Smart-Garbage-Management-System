@@ -4,16 +4,21 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/theme.dart';
 import '../../core/map/sgms_map_config.dart';
+import '../../core/map/sgms_map_utils.dart';
 import '../../core/map/sgms_heatmap_layer.dart';
+import '../../core/map/jan_swachh_gvp_marker.dart';
 import '../../shared/components/app_card.dart';
 import '../../shared/components/section_header.dart';
 import '../../shared/components/status_badge.dart';
+import '../../shared/components/gvp_detail_modal_sheet.dart';
 import '../../shared/providers/gvp_provider.dart';
 import '../../shared/providers/admin_stats_provider.dart';
 import '../../shared/providers/density_provider.dart';
 import '../../shared/models/gvp_model.dart';
 import '../complaints/admin_complaints_screen.dart';
 import '../complaints/complaint_density_map_screen.dart';
+import '../routes/admin_routes_screen.dart';
+import '../routes/create_route_wizard_screen.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -25,7 +30,7 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   final MapController _mapController = MapController();
   final MapController _densityMapController = MapController();
-  final LatLng _mumbaiCenter = SgmsMapConfig.mumbaiCenter;
+  final LatLng _thaneCenter = SgmsMapConfig.thaneCenter;
 
   bool _isValidLatLng(double lat, double lng) {
     return lat.isFinite &&
@@ -78,95 +83,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 
   void _showGVPDetails(GVPModel gvp) {
-    final lat = gvp.location.latitude;
-    final lng = gvp.location.longitude;
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                gvp.title,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      gvp.address.isNotEmpty ? gvp.address : 'Mumbai',
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  StatusBadge(
-                    text: gvp.status,
-                    type: _getStatusBadgeType(gvp.status),
-                  ),
-                  StatusBadge(
-                    text: gvp.severity,
-                    type: _getSeverityBadgeType(gvp.severity),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Icon(Icons.report_rounded, color: AppTheme.onSurface, size: 20),
-                  const SizedBox(width: 8),
-                  Text('${gvp.complaintCount} Complaints Reported', style: const TextStyle(color: AppTheme.onSurface)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.engineering_rounded, color: AppTheme.onSurface, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    gvp.workerName != null
-                        ? 'Assigned Worker: ${gvp.workerName}'
-                        : (gvp.hasWorker ? 'Worker Assigned' : 'No Worker Assigned'),
-                    style: const TextStyle(color: AppTheme.onSurface),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.my_location_rounded, color: AppTheme.onSurface, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Coordinates: ${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
-                    style: const TextStyle(color: AppTheme.onSurface, fontSize: 13),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Close'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    GvpDetailModalSheet.show(context, gvp);
   }
 
   @override
@@ -322,7 +239,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           data: (density) => FlutterMap(
                             mapController: _densityMapController,
                             options: MapOptions(
-                              initialCenter: _mumbaiCenter,
+                              initialCenter: _thaneCenter,
                               initialZoom: 11,
                               minZoom: SgmsMapConfig.minZoom,
                               maxZoom: SgmsMapConfig.maxZoom,
@@ -362,7 +279,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             // GVP Map Section
             const SectionHeader(
               title: 'Active GVP Map',
-              subtitle: 'Garbage Vulnerable Points across Mumbai',
+              subtitle: 'Garbage Vulnerable Points across Thane District',
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -373,13 +290,25 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 child: gvpState.when(
                   data: (gvps) {
                     final validGvps = gvps.where((g) => _isValidLatLng(g.location.latitude, g.location.longitude)).toList();
+                    if (validGvps.isNotEmpty) {
+                      final points = validGvps.map((g) => LatLng(g.location.latitude, g.location.longitude)).toList();
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        SgmsMapUtils.fitMapCamera(_mapController, points, screenName: 'AdminDashboardScreen');
+                      });
+                    }
                     return FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
-                        initialCenter: _mumbaiCenter,
-                        initialZoom: 11,
+                        initialCenter: _thaneCenter,
+                        initialZoom: 12.5,
                         minZoom: SgmsMapConfig.minZoom,
                         maxZoom: SgmsMapConfig.maxZoom,
+                        onMapReady: () {
+                          if (validGvps.isNotEmpty) {
+                            final points = validGvps.map((g) => LatLng(g.location.latitude, g.location.longitude)).toList();
+                            SgmsMapUtils.fitMapCamera(_mapController, points, screenName: 'AdminDashboardScreen');
+                          }
+                        },
                       ),
                       children: [
                         TileLayer(
@@ -387,18 +316,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           userAgentPackageName: SgmsMapConfig.userAgentPackageName,
                         ),
                         MarkerLayer(
-                          markers: validGvps.map((gvp) => Marker(
+                          markers: validGvps.map((gvp) => JanSwachhGvpMarker.buildMarker(
                             point: LatLng(gvp.location.latitude, gvp.location.longitude),
-                            width: 36,
-                            height: 36,
-                            child: GestureDetector(
-                              onTap: () => _showGVPDetails(gvp),
-                              child: Icon(
-                                Icons.location_on_rounded,
-                                color: _getMarkerColor(gvp.severity),
-                                size: 32,
-                              ),
-                            ),
+                            onTap: () => _showGVPDetails(gvp),
                           )).toList(),
                         ),
                       ],
@@ -440,6 +360,74 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     title: Text('Pending GVP Reviews', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     subtitle: Text('3 newly detected hotspots require approval.', style: TextStyle(fontSize: 12)),
                     trailing: Icon(Icons.chevron_right_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Smart Route Optimization Quick Action
+            const SectionHeader(title: 'Smart Route Optimization', subtitle: 'Thane GVP TSP + 2-opt path planner'),
+            const SizedBox(height: 12),
+            AppCard(
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.alt_route_rounded, color: AppTheme.primary, size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Thane District Route Planner', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppTheme.onBackground)),
+                            const SizedBox(height: 2),
+                            Text('Optimize worker pickup paths across 245 spots.', style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.7))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const AdminRoutesScreen()),
+                            );
+                          },
+                          icon: const Icon(Icons.list_alt_rounded, size: 16),
+                          label: const Text('View Routes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const CreateRouteWizardScreen()),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.add_road_rounded, size: 16),
+                          label: const Text('Create Route', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
