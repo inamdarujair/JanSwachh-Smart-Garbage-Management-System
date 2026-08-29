@@ -20,16 +20,16 @@ class VerificationNotifier extends StateNotifier<AsyncValue<VerificationModel?>>
     state = const AsyncValue.loading();
     try {
       final verification = await _api.getVerification(_complaintId);
-      state = AsyncValue.data(verification);
+      if (mounted) state = AsyncValue.data(verification);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
   Future<VerificationModel> uploadBeforeImage(String imagePath) async {
     try {
       final verification = await _api.uploadBeforeImage(complaintId: _complaintId, imagePath: imagePath);
-      state = AsyncValue.data(verification);
+      if (mounted) state = AsyncValue.data(verification);
       // Refresh complaints so status reflects 'Cleaning'
       _ref.read(complaintListProvider.notifier).fetchComplaints();
       return verification;
@@ -41,7 +41,7 @@ class VerificationNotifier extends StateNotifier<AsyncValue<VerificationModel?>>
   Future<VerificationModel> uploadAfterImage(String imagePath) async {
     try {
       final verification = await _api.uploadAfterImage(complaintId: _complaintId, imagePath: imagePath);
-      state = AsyncValue.data(verification);
+      if (mounted) state = AsyncValue.data(verification);
       return verification;
     } catch (e) {
       rethrow;
@@ -51,7 +51,7 @@ class VerificationNotifier extends StateNotifier<AsyncValue<VerificationModel?>>
   Future<VerificationModel> analyzeVerification() async {
     try {
       final verification = await _api.analyzeVerification(_complaintId);
-      state = AsyncValue.data(verification);
+      if (mounted) state = AsyncValue.data(verification);
       // Refresh complaints so status reflects 'Resolved' if passed
       _ref.read(complaintListProvider.notifier).fetchComplaints();
       return verification;

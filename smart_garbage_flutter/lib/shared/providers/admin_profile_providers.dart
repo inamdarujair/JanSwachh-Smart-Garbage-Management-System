@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
+import '../../core/auth_provider.dart';
 import '../models/admin_stats_model.dart';
 
 class AdminActivityItem {
@@ -72,12 +73,20 @@ class SystemHealthModel {
 }
 
 final adminStatsProvider = FutureProvider<AdminStatsModel>((ref) async {
+  final authState = ref.watch(authProvider);
+  if (!authState.isAuthenticated || authState.role != 'admin') {
+    return AdminStatsModel.fromJson({});
+  }
   final dio = ref.watch(apiClientProvider);
   final response = await dio.get('/api/admin/stats');
   return AdminStatsModel.fromJson(response.data['data']);
 });
 
 final adminActivityProvider = FutureProvider<List<AdminActivityItem>>((ref) async {
+  final authState = ref.watch(authProvider);
+  if (!authState.isAuthenticated || authState.role != 'admin') {
+    return [];
+  }
   final dio = ref.watch(apiClientProvider);
   final response = await dio.get('/api/admin/activity');
   final List data = response.data['data'] ?? [];
@@ -85,6 +94,10 @@ final adminActivityProvider = FutureProvider<List<AdminActivityItem>>((ref) asyn
 });
 
 final adminHealthProvider = FutureProvider<SystemHealthModel>((ref) async {
+  final authState = ref.watch(authProvider);
+  if (!authState.isAuthenticated || authState.role != 'admin') {
+    return SystemHealthModel.fromJson({});
+  }
   final dio = ref.watch(apiClientProvider);
   final response = await dio.get('/api/admin/system-health');
   return SystemHealthModel.fromJson(response.data['data']);

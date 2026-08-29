@@ -324,24 +324,30 @@ class _WorkerGVPCard extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.gps_fixed, size: 12, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onTap,
+                        icon: const Icon(Icons.info_outline_rounded, size: 16),
+                        label: const Text('Details'),
+                      ),
                     ),
-                    Row(
-                      children: [
-                        const Text('GVP Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.primary)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.chevron_right, size: 18, color: AppTheme.primary),
-                      ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        onPressed: onTap,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        ),
+                        icon: const Icon(Icons.cleaning_services_rounded, size: 16),
+                        label: const Text(
+                          'Clean & Upload Proof →',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
                     ),
                   ],
                 ),

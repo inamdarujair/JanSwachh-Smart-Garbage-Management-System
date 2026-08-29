@@ -1,25 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/complaint_model.dart';
 import '../api/complaint_api.dart';
+import '../../core/auth_provider.dart';
 
 final complaintListProvider = StateNotifierProvider<ComplaintListNotifier, AsyncValue<List<ComplaintModel>>>((ref) {
-  return ComplaintListNotifier(ref.watch(complaintApiProvider));
+  return ComplaintListNotifier(ref.watch(complaintApiProvider), ref);
 });
 
 class ComplaintListNotifier extends StateNotifier<AsyncValue<List<ComplaintModel>>> {
   final ComplaintApi _api;
+  final Ref _ref;
 
-  ComplaintListNotifier(this._api) : super(const AsyncValue.loading()) {
+  ComplaintListNotifier(this._api, this._ref) : super(const AsyncValue.loading()) {
     fetchComplaints();
   }
 
   Future<void> fetchComplaints({String? status}) async {
+    final authState = _ref.read(authProvider);
+    if (!authState.isAuthenticated) {
+      if (mounted) state = const AsyncValue.data([]);
+      return;
+    }
     state = const AsyncValue.loading();
     try {
       final complaints = await _api.getComplaints(status: status);
-      state = AsyncValue.data(complaints);
+      if (mounted) state = AsyncValue.data(complaints);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 

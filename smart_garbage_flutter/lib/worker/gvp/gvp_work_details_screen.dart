@@ -11,6 +11,7 @@ import '../../shared/api/gvp_api.dart';
 import '../../shared/providers/gvp_provider.dart';
 import '../../shared/providers/complaint_provider.dart';
 import '../cleaning_proof/cleaning_verification_screen.dart';
+import 'widgets/gvp_cleaning_verification_card.dart';
 
 class GVPWorkDetailsScreen extends ConsumerStatefulWidget {
   final GVPModel gvp;
@@ -111,6 +112,25 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
 
     final complaintsListJson = _progressData?['complaints'] as List<dynamic>? ?? [];
 
+    final primaryComplaintMap = complaintsListJson.isNotEmpty
+        ? Map<String, dynamic>.from(complaintsListJson.first)
+        : <String, dynamic>{};
+
+    final primaryComplaint = ComplaintModel(
+      id: primaryComplaintMap['id'] ?? primaryComplaintMap['_id'] ?? (gvp.sourceComplaintIds.isNotEmpty ? gvp.sourceComplaintIds.first : gvp.id),
+      citizen: primaryComplaintMap['citizen'] ?? 'N/A',
+      category: primaryComplaintMap['category'] ?? gvp.title,
+      description: primaryComplaintMap['description'] ?? (gvp.address.isNotEmpty ? gvp.address : 'GVP Location Cleaning'),
+      address: primaryComplaintMap['address'] ?? gvp.address,
+      location: primaryComplaintMap['location'] != null
+          ? Location.fromJson(primaryComplaintMap['location'])
+          : gvp.location,
+      imageUrl: primaryComplaintMap['imageUrl'] ?? '',
+      status: primaryComplaintMap['status'] ?? gvp.status,
+      priority: primaryComplaintMap['priority'] ?? gvp.severity,
+      createdAt: DateTime.tryParse(primaryComplaintMap['createdAt'] ?? '') ?? DateTime.now(),
+    );
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -210,6 +230,18 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
             ),
             const SizedBox(height: 16),
 
+            // Section 2: CLEANING VERIFICATION CARD
+            GVPCleaningVerificationCard(
+              gvp: gvp,
+              complaint: primaryComplaint,
+              onWorkflowUpdated: () {
+                ref.read(gvpListProvider.notifier).fetchGVPs();
+                ref.read(complaintListProvider.notifier).fetchComplaints();
+                _loadWorkProgress();
+              },
+            ),
+            const SizedBox(height: 16),
+
             // Section: Thane Dataset Metadata
             _buildExcelMetadataCard(gvp),
             const SizedBox(height: 24),
@@ -256,26 +288,28 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '$resolved of $total Tasks Completed',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              total > 0 ? '$resolved of $total Complaint Tasks Resolved' : 'Direct GVP Cleaning Operation',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                             const SizedBox(height: 6),
                             ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(
-                                value: (percentage / 100.0).clamp(0.0, 1.0),
+                                value: total > 0 ? (percentage / 100.0).clamp(0.0, 1.0) : (gvp.status == 'resolved' ? 1.0 : 0.0),
                                 minHeight: 8,
                                 backgroundColor: AppTheme.surfaceVariant,
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  percentage >= 80 ? AppTheme.primary : (percentage >= 50 ? AppTheme.warning : AppTheme.error),
+                                  gvp.status == 'resolved' || percentage >= 80
+                                      ? AppTheme.primary
+                                      : (percentage >= 50 ? AppTheme.warning : AppTheme.error),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              percentage == 100
-                                  ? '🎉 All GVP tasks resolved!'
-                                  : (percentage > 0 ? 'Work in progress by assigned worker' : 'Pending resolution'),
+                              gvp.status == 'resolved' || percentage == 100
+                                  ? '🎉 GVP Cleaning Verified & Resolved'
+                                  : (total == 0 ? 'Use Cleaning Verification card to upload proof' : 'Work in progress by assigned worker'),
                               style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.w500),
                             ),
                           ],

@@ -1,27 +1,34 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/gvp_model.dart';
 import '../api/gvp_api.dart';
+import '../../core/auth_provider.dart';
 
 // ─── GVP List Provider ──────────────────────────────────────────────
 final gvpListProvider =
     StateNotifierProvider<GVPListNotifier, AsyncValue<List<GVPModel>>>((ref) {
-  return GVPListNotifier(ref.watch(gvpApiProvider));
+  return GVPListNotifier(ref.watch(gvpApiProvider), ref);
 });
 
 class GVPListNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
   final GVPApi _api;
+  final Ref _ref;
 
-  GVPListNotifier(this._api) : super(const AsyncValue.loading()) {
+  GVPListNotifier(this._api, this._ref) : super(const AsyncValue.loading()) {
     fetchGVPs();
   }
 
   Future<void> fetchGVPs({String? status}) async {
+    final authState = _ref.read(authProvider);
+    if (!authState.isAuthenticated) {
+      if (mounted) state = const AsyncValue.data([]);
+      return;
+    }
     state = const AsyncValue.loading();
     try {
       final gvps = await _api.getGVPs(status: status);
-      state = AsyncValue.data(gvps);
+      if (mounted) state = AsyncValue.data(gvps);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -39,7 +46,7 @@ class GVPListNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
   Future<void> acceptGVP(String id, {String? notes}) async {
     try {
       final updated = await _api.acceptGVP(id, notes: notes);
-      if (state.hasValue) {
+      if (mounted && state.hasValue) {
         state = AsyncValue.data(
           state.value!.map((g) => g.id == id ? updated : g).toList(),
         );
@@ -52,7 +59,7 @@ class GVPListNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
   Future<void> rejectGVP(String id, {String? notes}) async {
     try {
       final updated = await _api.rejectGVP(id, notes: notes);
-      if (state.hasValue) {
+      if (mounted && state.hasValue) {
         state = AsyncValue.data(
           state.value!.map((g) => g.id == id ? updated : g).toList(),
         );
@@ -65,7 +72,7 @@ class GVPListNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
   Future<void> assignWorker(String gvpId, String workerId) async {
     try {
       final updated = await _api.assignWorker(gvpId, workerId);
-      if (state.hasValue) {
+      if (mounted && state.hasValue) {
         state = AsyncValue.data(
           state.value!.map((g) => g.id == gvpId ? updated : g).toList(),
         );

@@ -9,6 +9,7 @@ const validateEnv = () => {
 
 module.exports = {
   PORT: process.env.PORT || 5000,
+  HOST: process.env.HOST || '0.0.0.0',
   MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/sgms',
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET,

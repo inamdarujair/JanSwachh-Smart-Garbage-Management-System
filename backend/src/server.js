@@ -1,7 +1,7 @@
 require('dotenv').config();
 const createApp = require('./app');
 const connectDB = require('./config/db');
-const { PORT } = require('./config/env');
+const { PORT, HOST } = require('./config/env');
 
 const startServer = async () => {
   try {
@@ -10,7 +10,7 @@ const startServer = async () => {
 
     const app = createApp();
 
-    const server = app.listen(PORT, () => {
+    const server = app.listen(PORT, HOST, () => {
       console.log(`\n[SERVER] SGMS Node Backend running on port ${PORT}`);
       console.log(`   Environment : ${process.env.NODE_ENV || 'development'}`);
       console.log(`   Health check: http://localhost:${PORT}/health\n`);

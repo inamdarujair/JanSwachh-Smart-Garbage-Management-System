@@ -3,15 +3,17 @@ import '../models/complaint_model.dart';
 import '../models/gvp_model.dart';
 import '../api/complaint_api.dart';
 import '../api/gvp_api.dart';
+import '../../core/auth_provider.dart';
 
 final availableComplaintsProvider = StateNotifierProvider<AvailableComplaintsNotifier, AsyncValue<List<ComplaintModel>>>((ref) {
-  return AvailableComplaintsNotifier(ref.watch(complaintApiProvider));
+  return AvailableComplaintsNotifier(ref.watch(complaintApiProvider), ref);
 });
 
 class AvailableComplaintsNotifier extends StateNotifier<AsyncValue<List<ComplaintModel>>> {
   final ComplaintApi _api;
+  final Ref _ref;
 
-  AvailableComplaintsNotifier(this._api) : super(const AsyncValue.loading()) {
+  AvailableComplaintsNotifier(this._api, this._ref) : super(const AsyncValue.loading()) {
     fetchAvailableComplaints();
   }
 
@@ -22,6 +24,11 @@ class AvailableComplaintsNotifier extends StateNotifier<AsyncValue<List<Complain
     double? lng,
     String? sort,
   }) async {
+    final authState = _ref.read(authProvider);
+    if (!authState.isAuthenticated) {
+      if (mounted) state = const AsyncValue.data([]);
+      return;
+    }
     state = const AsyncValue.loading();
     try {
       final complaints = await _api.getAvailableComplaints(
@@ -31,9 +38,9 @@ class AvailableComplaintsNotifier extends StateNotifier<AsyncValue<List<Complain
         lng: lng,
         sort: sort,
       );
-      state = AsyncValue.data(complaints);
+      if (mounted) state = AsyncValue.data(complaints);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -48,23 +55,29 @@ class AvailableComplaintsNotifier extends StateNotifier<AsyncValue<List<Complain
 }
 
 final availableGvpsProvider = StateNotifierProvider<AvailableGvpsNotifier, AsyncValue<List<GVPModel>>>((ref) {
-  return AvailableGvpsNotifier(ref.watch(gvpApiProvider));
+  return AvailableGvpsNotifier(ref.watch(gvpApiProvider), ref);
 });
 
 class AvailableGvpsNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
   final GVPApi _api;
+  final Ref _ref;
 
-  AvailableGvpsNotifier(this._api) : super(const AsyncValue.loading()) {
+  AvailableGvpsNotifier(this._api, this._ref) : super(const AsyncValue.loading()) {
     fetchAvailableGVPs();
   }
 
   Future<void> fetchAvailableGVPs() async {
+    final authState = _ref.read(authProvider);
+    if (!authState.isAuthenticated) {
+      if (mounted) state = const AsyncValue.data([]);
+      return;
+    }
     state = const AsyncValue.loading();
     try {
       final gvps = await _api.getAvailableGVPs();
-      state = AsyncValue.data(gvps);
+      if (mounted) state = AsyncValue.data(gvps);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -79,6 +92,8 @@ class AvailableGvpsNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
 }
 
 final assignmentStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final authState = ref.watch(authProvider);
+  if (!authState.isAuthenticated) return {};
   final api = ref.watch(complaintApiProvider);
   return api.getAssignmentStats();
 });

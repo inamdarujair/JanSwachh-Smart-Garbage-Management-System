@@ -4,6 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'constants.dart';
 import 'secure_storage.dart';
 
+import 'auth_provider.dart';
+
 /// Dio singleton — used by all services.
 /// Includes JWT auth interceptor that:
 ///   1. Injects Authorization header on every request
@@ -49,6 +51,9 @@ final apiClientProvider = Provider<Dio>((ref) {
             } catch (e) {
               return handler.next(error);
             }
+          } else {
+            // Token refresh failed or session is invalid — logout user safely
+            ref.read(authProvider.notifier).logout();
           }
         }
         handler.next(error);

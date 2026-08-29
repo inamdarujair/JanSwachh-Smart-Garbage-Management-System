@@ -45,6 +45,14 @@ const verificationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    cleaningStartedAt: {
+      type: Date,
+      default: null,
+    },
+    cleaningCompletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

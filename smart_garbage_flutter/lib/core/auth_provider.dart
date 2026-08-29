@@ -6,6 +6,9 @@ import '../shared/providers/complaint_provider.dart';
 import '../shared/providers/gvp_provider.dart';
 import '../shared/providers/available_tasks_provider.dart';
 import '../shared/providers/system_config_provider.dart';
+import '../shared/providers/admin_profile_providers.dart';
+import '../shared/providers/density_provider.dart';
+import 'providers/route_providers.dart';
 
 // ─── Auth State ─────────────────────────────────────────────────────
 enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
@@ -53,6 +56,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _ref.invalidate(availableGvpsProvider);
     _ref.invalidate(assignmentStatsProvider);
     _ref.invalidate(systemConfigProvider);
+    _ref.invalidate(workerActiveRouteProvider);
+    _ref.invalidate(adminRoutesProvider(null));
+    _ref.invalidate(adminRoutesProvider('ASSIGNED'));
+    _ref.invalidate(adminRoutesProvider('IN_PROGRESS'));
+    _ref.invalidate(adminStatsProvider);
+    _ref.invalidate(adminActivityProvider);
+    _ref.invalidate(adminHealthProvider);
+    _ref.invalidate(densityDataProvider);
   }
 
   /// Called once on app start — checks for stored session.
@@ -63,8 +74,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final storedToken = await getAccessToken(storage);
 
     if (storedToken == null) {
-      _invalidateTaskProviders();
-      await login(email: 'admin@sgms.com', password: 'admin123');
+      state = const AuthState(status: AuthStatus.unauthenticated);
       return;
     }
 
@@ -159,11 +169,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(user: updatedUser);
   }
 
-  /// Log out — clear tokens, invalidate task providers, and reset state.
+  /// Log out — set unauthenticated state, invalidate task providers, clear tokens.
   Future<void> logout() async {
-    await _authService.logout();
-    _invalidateTaskProviders();
     state = const AuthState(status: AuthStatus.unauthenticated);
+    _invalidateTaskProviders();
+    await _authService.logout();
   }
 }
 

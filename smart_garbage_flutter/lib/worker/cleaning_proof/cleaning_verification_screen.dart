@@ -277,30 +277,48 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
                   isUploaded: hasBeforeDb,
                 ),
 
-                // Step 2: Cleaning In Progress Banner
+                // Step 2: Cleaning In Progress Banner & Instructions
                 if (hasBeforeDb && !hasAfterDb && _afterImage == null) ...[
                   const SizedBox(height: 20),
                   AppCard(
-                    padding: const EdgeInsets.all(16),
-                    color: AppTheme.primary.withValues(alpha: 0.1),
+                    padding: const EdgeInsets.all(18),
+                    color: AppTheme.primary.withValues(alpha: 0.06),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Row(
                           children: [
-                            Text('🧹 Cleaning in Progress', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.primary)),
+                            Icon(Icons.cleaning_services_rounded, color: AppTheme.primary, size: 22),
+                            SizedBox(width: 8),
+                            Text(
+                              'Cleaning in Progress',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.primary),
+                            ),
                           ],
                         ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Instructions for Field Workers:',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.onBackground),
+                        ),
                         const SizedBox(height: 8),
-                        const Text('Clean the assigned garbage location thoroughly, then capture an After Photo once completed.', style: TextStyle(fontSize: 13)),
-                        const SizedBox(height: 14),
+                        _buildInstructionBullet('Clean the surrounding area properly.'),
+                        _buildInstructionBullet('Remove visible garbage.'),
+                        _buildInstructionBullet('Collect waste safely.'),
+                        _buildInstructionBullet('Follow applicable waste segregation procedures.'),
+                        const SizedBox(height: 16),
                         SizedBox(
                           width: double.infinity,
+                          height: 44,
                           child: ElevatedButton.icon(
                             onPressed: () => _showImageSourcePicker(false),
-                            icon: const Icon(Icons.camera_alt_rounded),
-                            label: const Text('Capture After Photo'),
-                            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: Colors.white),
+                            icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                            label: const Text('I HAVE COMPLETED CLEANING', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
                           ),
                         ),
                       ],
@@ -559,6 +577,32 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
           ),
           const SizedBox(height: 16),
 
+          if (verification.cleaningStartedAt != null || verification.cleaningCompletedAt != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceVariant.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  if (verification.cleaningStartedAt != null)
+                    Text(
+                      'Started: ${_formatTime(verification.cleaningStartedAt!)}',
+                      style: TextStyle(fontSize: 11, color: AppTheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.w600),
+                    ),
+                  if (verification.cleaningCompletedAt != null)
+                    Text(
+                      'Completed: ${_formatTime(verification.cleaningCompletedAt!)}',
+                      style: TextStyle(fontSize: 11, color: AppTheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.w600),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -627,6 +671,28 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(color: AppTheme.onSurface, fontSize: 11)),
       ],
+    );
+  }
+
+  String _formatTime(DateTime dt) {
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _buildInstructionBullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary, fontSize: 14)),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 13, color: AppTheme.onSurface.withValues(alpha: 0.85)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

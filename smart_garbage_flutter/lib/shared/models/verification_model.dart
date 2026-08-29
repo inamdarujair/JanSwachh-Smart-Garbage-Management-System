@@ -10,6 +10,8 @@ class VerificationModel {
   final int garbageAfter;
   final bool verified;
   final String remarks;
+  final DateTime? cleaningStartedAt;
+  final DateTime? cleaningCompletedAt;
   final DateTime createdAt;
 
   VerificationModel({
@@ -24,6 +26,8 @@ class VerificationModel {
     required this.garbageAfter,
     required this.verified,
     required this.remarks,
+    this.cleaningStartedAt,
+    this.cleaningCompletedAt,
     required this.createdAt,
   });
 
@@ -40,6 +44,8 @@ class VerificationModel {
       garbageAfter: json['garbageAfter'] ?? 0,
       verified: json['verified'] ?? false,
       remarks: json['remarks'] ?? '',
+      cleaningStartedAt: json['cleaningStartedAt'] != null ? DateTime.tryParse(json['cleaningStartedAt']) : null,
+      cleaningCompletedAt: json['cleaningCompletedAt'] != null ? DateTime.tryParse(json['cleaningCompletedAt']) : null,
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),
     );
   }
