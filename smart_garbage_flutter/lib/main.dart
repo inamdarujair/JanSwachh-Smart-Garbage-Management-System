@@ -57,24 +57,33 @@ class _AuthGateState extends ConsumerState<AuthGate> {
 
     switch (authState.status) {
       case AuthStatus.initial:
-      case AuthStatus.loading:
         return const _SplashScreen();
+
+      case AuthStatus.loading:
+        if (authState.user != null) {
+          return _getShellForUserRole(authState.user!.role);
+        }
+        return const AuthScreen();
 
       case AuthStatus.authenticated:
         final role = authState.user?.role ?? '';
-        switch (role) {
-          case AppConstants.roleCitizen:
-            return const CitizenShell();
-          case AppConstants.roleWorker:
-            return const WorkerShell();
-          case AppConstants.roleAdmin:
-            return const AdminShell();
-          default:
-            return const AuthScreen();
-        }
+        return _getShellForUserRole(role);
 
       case AuthStatus.unauthenticated:
       case AuthStatus.error:
+        return const AuthScreen();
+    }
+  }
+
+  Widget _getShellForUserRole(String role) {
+    switch (role) {
+      case AppConstants.roleCitizen:
+        return const CitizenShell();
+      case AppConstants.roleWorker:
+        return const WorkerShell();
+      case AppConstants.roleAdmin:
+        return const AdminShell();
+      default:
         return const AuthScreen();
     }
   }

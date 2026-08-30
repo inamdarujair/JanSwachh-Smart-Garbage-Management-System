@@ -251,8 +251,59 @@ describe('Hybrid Task Assignment & Worker Isolation System', () => {
     expect(res2.statusCode).toBe(400);
     expect(res2.body.error).toContain('active task limit');
 
-    config.maxActiveTasksPerWorker = 3;
+    config.maxActiveTasksPerWorker = 8;
     await config.save();
+  });
+
+  it('10b. Admin can assign up to 8 tasks to the same worker; 9th task is rejected with capacity error', async () => {
+    const config = await SystemConfig.getConfig();
+    config.maxActiveTasksPerWorker = 8;
+    await config.save();
+
+    // Create a fresh worker for capacity testing
+    const capWorker = await User.create({
+      name: 'Capacity Test Worker',
+      email: 'cap_worker@test.com',
+      password: 'REDACTED_TEST_PASSWORD',
+      role: 'worker',
+      dutyStatus: 'ON_DUTY',
+    });
+    const capWorkerId = capWorker._id.toString();
+
+    // Create 9 complaints
+    const complaints = [];
+    for (let i = 1; i <= 9; i++) {
+      const c = await Complaint.create({
+        citizen: citizenId,
+        category: 'General Waste',
+        description: `Description for task ${i}`,
+        location: { type: 'Point', coordinates: [72.8 + i * 0.001, 19.0 + i * 0.001] },
+        imageUrl: 'http://example.com/img.jpg',
+      });
+      complaints.push(c);
+    }
+
+    // Assign tasks 1..8 -> all 8 accepted
+    for (let i = 0; i < 8; i++) {
+      const res = await request(app)
+        .put(`/api/complaints/${complaints[i]._id}/assign`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ workerId: capWorkerId });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.assignedWorker._id.toString()).toBe(capWorkerId);
+    }
+
+    // Assign 9th task -> rejected with 400 and clear worker capacity reached message
+    const res9 = await request(app)
+      .put(`/api/complaints/${complaints[8]._id}/assign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ workerId: capWorkerId });
+
+    expect(res9.statusCode).toBe(400);
+    expect(res9.body.success).toBe(false);
+    expect(res9.body.error.toLowerCase()).toContain('worker capacity reached');
   });
 
   it('11. GVP ownership isolation works (Worker 2 claims GVP)', async () => {

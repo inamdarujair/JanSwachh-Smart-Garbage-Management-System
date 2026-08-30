@@ -252,6 +252,29 @@ const assignWorker = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Complaint not found' });
     }
 
+    const isReassignmentToSameWorker = complaint.assignedWorker && complaint.assignedWorker.toString() === workerId.toString();
+
+    if (!isReassignmentToSameWorker) {
+      const config = await SystemConfig.getConfig();
+      const activeComplaintsCount = await Complaint.countDocuments({
+        assignedWorker: workerId,
+        status: { $ne: 'Resolved' },
+        _id: { $ne: complaint._id },
+      });
+      const activeGvpsCount = await GVP.countDocuments({
+        assignedWorker: workerId,
+        status: { $ne: 'resolved' },
+      });
+      const totalActiveTasks = activeComplaintsCount + activeGvpsCount;
+
+      if (totalActiveTasks >= config.maxActiveTasksPerWorker) {
+        return res.status(400).json({
+          success: false,
+          error: `Worker capacity reached. Worker already has ${totalActiveTasks} active tasks (max limit: ${config.maxActiveTasksPerWorker}).`,
+        });
+      }
+    }
+
     const isReassignment = Boolean(complaint.assignedWorker);
     const action = isReassignment ? 'REASSIGNED' : 'ASSIGNED';
 
@@ -327,7 +350,7 @@ const claimComplaint = async (req, res, next) => {
     if (totalActiveTasks >= config.maxActiveTasksPerWorker) {
       return res.status(400).json({
         success: false,
-        error: `You have reached your active task limit (${config.maxActiveTasksPerWorker}). Complete an existing task before claiming another.`,
+        error: `Worker capacity reached. You have reached your active task limit (${config.maxActiveTasksPerWorker}). Complete an existing task before claiming another.`,
       });
     }
 

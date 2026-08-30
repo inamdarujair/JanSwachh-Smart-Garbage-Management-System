@@ -290,12 +290,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 child: gvpState.when(
                   data: (gvps) {
                     final validGvps = gvps.where((g) => _isValidLatLng(g.location.latitude, g.location.longitude)).toList();
-                    if (validGvps.isNotEmpty) {
-                      final points = validGvps.map((g) => LatLng(g.location.latitude, g.location.longitude)).toList();
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        SgmsMapUtils.fitMapCamera(_mapController, points, screenName: 'AdminDashboardScreen');
-                      });
-                    }
                     return FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(

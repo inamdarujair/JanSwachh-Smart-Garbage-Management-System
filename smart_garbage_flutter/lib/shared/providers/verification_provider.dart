@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/auth_provider.dart';
 import '../models/verification_model.dart';
 import '../api/verification_api.dart';
 import 'complaint_provider.dart';
@@ -17,6 +18,11 @@ class VerificationNotifier extends StateNotifier<AsyncValue<VerificationModel?>>
   }
 
   Future<void> fetchVerification() async {
+    final authState = _ref.read(authProvider);
+    if (!authState.isAuthenticated) {
+      if (mounted) state = const AsyncValue.data(null);
+      return;
+    }
     state = const AsyncValue.loading();
     try {
       final verification = await _api.getVerification(_complaintId);

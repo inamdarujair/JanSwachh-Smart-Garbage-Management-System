@@ -14,7 +14,7 @@ const systemConfigSchema = new mongoose.Schema(
     },
     maxActiveTasksPerWorker: {
       type: Number,
-      default: 3,
+      default: 8,
     },
   },
   {
@@ -29,8 +29,11 @@ systemConfigSchema.statics.getConfig = async function () {
     config = await this.create({
       key: 'default_config',
       allowWorkerSelfAssignment: true,
-      maxActiveTasksPerWorker: 3,
+      maxActiveTasksPerWorker: 8,
     });
+  } else if (config.maxActiveTasksPerWorker === 3 || config.maxActiveTasksPerWorker === 4) {
+    config.maxActiveTasksPerWorker = 8;
+    await config.save();
   }
   return config;
 };

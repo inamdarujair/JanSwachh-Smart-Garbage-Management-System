@@ -119,11 +119,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
 
     if (result.success && result.user != null) {
-      _invalidateTaskProviders();
       state = AuthState(
         status: AuthStatus.authenticated,
         user: result.user,
       );
+      _invalidateTaskProviders();
       return true;
     } else {
       state = AuthState(
@@ -147,13 +147,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
 
     if (result.success && result.user != null) {
-      // Invalidate cached providers so the new user fetches fresh role & user specific data
-      _invalidateTaskProviders();
-
       state = AuthState(
         status: AuthStatus.authenticated,
         user: result.user,
       );
+      // Invalidate cached providers after setting authenticated state so providers evaluate with authState.isAuthenticated == true
+      _invalidateTaskProviders();
       return true;
     } else {
       state = AuthState(

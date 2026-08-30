@@ -8,9 +8,15 @@ class Location {
   Location({required this.type, required this.coordinates});
 
   factory Location.fromJson(Map<String, dynamic> json) {
+    List<double> coords = [72.9800, 19.2080];
+    if (json['coordinates'] is List) {
+      coords = (json['coordinates'] as List)
+          .map((e) => (e as num?)?.toDouble() ?? 0.0)
+          .toList();
+    }
     return Location(
-      type: json['type'] ?? 'Point',
-      coordinates: List<double>.from(json['coordinates'] ?? [0.0, 0.0]),
+      type: json['type']?.toString() ?? 'Point',
+      coordinates: coords,
     );
   }
 

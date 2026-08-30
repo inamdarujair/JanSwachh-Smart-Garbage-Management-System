@@ -30,10 +30,12 @@ final workerActiveRouteProvider = FutureProvider<RouteModel?>((ref) async {
   if (res.success) {
     return res.data;
   }
-  return null;
+  throw Exception(res.message);
 });
 
 final routeDetailProvider = FutureProvider.family<RouteModel?, String>((ref, routeId) async {
+  final authState = ref.watch(authProvider);
+  if (!authState.isAuthenticated) return null;
   final service = ref.watch(routeServiceProvider);
   final res = await service.getRoutes();
   if (res.success && res.data != null) {

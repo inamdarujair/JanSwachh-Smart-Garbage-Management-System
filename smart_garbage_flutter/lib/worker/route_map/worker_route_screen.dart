@@ -7,7 +7,6 @@ import '../../core/map/sgms_map_config.dart';
 import '../../core/map/jan_swachh_gvp_marker.dart';
 import '../../core/map/sgms_map_utils.dart';
 import '../../core/providers/route_providers.dart';
-import '../../core/auth_provider.dart';
 import '../../core/theme.dart';
 import '../../shared/components/app_card.dart';
 import '../../shared/components/status_badge.dart';
@@ -72,97 +71,41 @@ class _WorkerRouteScreenState extends ConsumerState<WorkerRouteScreen> {
     return '$hour:$minute $ampm';
   }
 
+  bool _isValidLatLng(double lat, double lng) {
+    return lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90.0 &&
+        lat <= 90.0 &&
+        lng >= -180.0 &&
+        lng <= 180.0 &&
+        !(lat == 0.0 && lng == 0.0);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authProvider);
-    final workerUser = authState.user;
     final activeRouteAsync = ref.watch(workerActiveRouteProvider);
 
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surface,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: AppTheme.primary.withValues(alpha: 0.15),
-              child: Text(
-                workerUser?.name.isNotEmpty == true ? workerUser!.name[0].toUpperCase() : 'W',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary, fontSize: 16),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          workerUser?.name ?? 'Field Worker',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppTheme.onBackground),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.success.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppTheme.success.withValues(alpha: 0.3)),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.circle, size: 6, color: AppTheme.success),
-                            SizedBox(width: 4),
-                            Text('ON DUTY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppTheme.success)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    'Thane Municipal Corporation',
-                    style: TextStyle(fontSize: 11, color: AppTheme.onSurface.withValues(alpha: 0.6)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.primary),
-            tooltip: 'Refresh Route',
-            onPressed: () => ref.invalidate(workerActiveRouteProvider),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: activeRouteAsync.when(
-        loading: () => _buildLoadingSkeleton(),
-        error: (err, stack) => _buildErrorState(err),
-        data: (route) {
-          if (route == null) {
-            return _buildNoActiveRouteState();
-          }
+    return activeRouteAsync.when(
+      loading: () => _buildLoadingSkeleton(),
+      error: (err, stack) => _buildErrorState(err),
+      data: (route) {
+        if (route == null) {
+          return _buildNoActiveRouteState();
+        }
 
-          final points = route.gvpStops
-              .map((s) => LatLng(s.gvp.location.latitude, s.gvp.location.longitude))
-              .toList();
+        final validStops = route.gvpStops
+            .where((s) => _isValidLatLng(s.gvp.location.latitude, s.gvp.location.longitude))
+            .toList();
 
-          final currentStop = route.currentStop;
-          final isRouteStarted = route.status == 'IN_PROGRESS';
-          final isRouteCompleted = route.status == 'COMPLETED';
+        final points = validStops
+            .map((s) => LatLng(s.gvp.location.latitude, s.gvp.location.longitude))
+            .toList();
 
-          return SingleChildScrollView(
+        final currentStop = route.currentStop;
+        final isRouteStarted = route.status == 'IN_PROGRESS';
+        final isRouteCompleted = route.status == 'COMPLETED';
+
+        return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 90), // Bottom padding for floating navigation
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,8 +190,7 @@ class _WorkerRouteScreenState extends ConsumerState<WorkerRouteScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 
   Widget _buildLoadingSkeleton() {

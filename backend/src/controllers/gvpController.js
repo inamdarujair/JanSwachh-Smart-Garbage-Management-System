@@ -438,6 +438,29 @@ const assignWorkerToGVP = async (req, res, next) => {
       });
     }
 
+    const isReassignmentToSameWorker = gvp.assignedWorker && gvp.assignedWorker.toString() === workerId.toString();
+
+    if (!isReassignmentToSameWorker) {
+      const config = await SystemConfig.getConfig();
+      const activeComplaintsCount = await Complaint.countDocuments({
+        assignedWorker: workerId,
+        status: { $ne: 'Resolved' },
+      });
+      const activeGvpsCount = await GVP.countDocuments({
+        assignedWorker: workerId,
+        status: { $ne: 'resolved' },
+        _id: { $ne: gvp._id },
+      });
+      const totalActiveTasks = activeComplaintsCount + activeGvpsCount;
+
+      if (totalActiveTasks >= config.maxActiveTasksPerWorker) {
+        return res.status(400).json({
+          success: false,
+          error: `Worker capacity reached. Worker already has ${totalActiveTasks} active tasks (max limit: ${config.maxActiveTasksPerWorker}).`,
+        });
+      }
+    }
+
     const isReassignment = Boolean(gvp.assignedWorker);
     const action = isReassignment ? 'REASSIGNED' : 'ASSIGNED';
 
@@ -507,7 +530,7 @@ const claimGVP = async (req, res, next) => {
     if (totalActiveTasks >= config.maxActiveTasksPerWorker) {
       return res.status(400).json({
         success: false,
-        error: `You have reached your active task limit (${config.maxActiveTasksPerWorker}). Complete an existing task before claiming another.`,
+        error: `Worker capacity reached. You have reached your active task limit (${config.maxActiveTasksPerWorker}). Complete an existing task before claiming another.`,
       });
     }
 
