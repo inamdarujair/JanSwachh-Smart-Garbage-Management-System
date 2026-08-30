@@ -5,7 +5,6 @@ import 'package:latlong2/latlong.dart';
 import '../../core/theme.dart';
 import '../../core/map/sgms_map_config.dart';
 import '../../core/map/sgms_map_utils.dart';
-import '../../core/map/sgms_heatmap_layer.dart';
 import '../../core/map/jan_swachh_gvp_marker.dart';
 import '../../shared/components/app_card.dart';
 import '../../shared/components/section_header.dart';
@@ -13,10 +12,8 @@ import '../../shared/components/status_badge.dart';
 import '../../shared/components/gvp_detail_modal_sheet.dart';
 import '../../shared/providers/gvp_provider.dart';
 import '../../shared/providers/admin_stats_provider.dart';
-import '../../shared/providers/density_provider.dart';
 import '../../shared/models/gvp_model.dart';
 import '../complaints/admin_complaints_screen.dart';
-import '../complaints/complaint_density_map_screen.dart';
 import '../routes/admin_routes_screen.dart';
 import '../routes/create_route_wizard_screen.dart';
 
@@ -29,7 +26,6 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   final MapController _mapController = MapController();
-  final MapController _densityMapController = MapController();
   final LatLng _thaneCenter = SgmsMapConfig.thaneCenter;
 
   bool _isValidLatLng(double lat, double lng) {
@@ -91,14 +87,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     debugPrint('\n========== [ADMIN DEBUG] DASHBOARD BUILD STARTED ==========');
     
     final statsState = ref.watch(adminStatsProvider);
-    final densityAsync = ref.watch(densityDataProvider);
     final gvpState = ref.watch(gvpListProvider);
 
     debugPrint('[ADMIN DEBUG] statsState: hasValue=${statsState.hasValue}, hasError=${statsState.hasError}');
     if (statsState.hasError) debugPrint('[ADMIN DEBUG] statsState ERROR: ${statsState.error}');
-    
-    debugPrint('[ADMIN DEBUG] densityAsync: hasValue=${densityAsync.hasValue}, hasError=${densityAsync.hasError}');
-    if (densityAsync.hasError) debugPrint('[ADMIN DEBUG] densityAsync ERROR: ${densityAsync.error}');
     
     debugPrint('[ADMIN DEBUG] gvpState: hasValue=${gvpState.hasValue}, hasError=${gvpState.hasError}');
     if (gvpState.hasError) debugPrint('[ADMIN DEBUG] gvpState ERROR: ${gvpState.error}');
@@ -109,8 +101,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           // ignore: unused_result
           ref.refresh(adminStatsProvider);
           await ref.read(gvpListProvider.notifier).fetchGVPs();
-          // ignore: unused_result
-          ref.refresh(densityDataProvider);
         },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 100), // Bottom padding for floating nav
@@ -188,95 +178,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
             const SizedBox(height: 24),
 
-            // Density Map Section Card (Placeholder for Overview Diagnostic)
-            SizedBox(
-              width: double.infinity,
-              child: AppCard(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Complaint Density Map', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.onBackground)),
-                              const SizedBox(height: 2),
-                              Text('Real-time GIS heatmap', style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.7))),
-                            ],
-                          ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const ComplaintDensityMapScreen()),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-                            foregroundColor: AppTheme.primary,
-                            elevation: 0,
-                            minimumSize: const Size(0, 36),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          icon: const Icon(Icons.map_rounded, size: 16),
-                          label: const Text('Open Map', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 200,
-                      width: double.infinity,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: densityAsync.when(
-                          data: (density) => FlutterMap(
-                            mapController: _densityMapController,
-                            options: MapOptions(
-                              initialCenter: _thaneCenter,
-                              initialZoom: 11,
-                              minZoom: SgmsMapConfig.minZoom,
-                              maxZoom: SgmsMapConfig.maxZoom,
-                            ),
-                            children: [
-                              TileLayer(
-                                urlTemplate: SgmsMapConfig.osmTileUrl,
-                                userAgentPackageName: SgmsMapConfig.userAgentPackageName,
-                              ),
-                              SgmsHeatmapLayer(
-                                zones: density.zones,
-                                maxComplaintCount: density.maxComplaintCount,
-                              ),
-                            ],
-                          ),
-                          loading: () => Container(
-                            color: AppTheme.surfaceVariant,
-                            child: const Center(child: CircularProgressIndicator()),
-                          ),
-                          error: (err, _) => Container(
-                            color: AppTheme.surfaceVariant,
-                            child: const Center(
-                              child: Text('Map data unavailable', style: TextStyle(color: AppTheme.onSurface)),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const SizedBox(width: double.infinity, child: SgmsHeatmapLegend()),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // GVP Map Section
+            // Active GVP Map Section
             const SectionHeader(
               title: 'Active GVP Map',
               subtitle: 'Garbage Vulnerable Points across Thane District',

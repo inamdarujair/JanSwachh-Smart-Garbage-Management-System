@@ -71,7 +71,7 @@ class _SgmsBaseMapState extends State<SgmsBaseMap> {
           ],
         ),
 
-        // Optional Floating Overlay (e.g. Heatmap Legend, Timestamps)
+        // Optional Floating Overlay
         if (widget.floatingOverlay != null) widget.floatingOverlay!,
 
         // Standard Map Floating Controls

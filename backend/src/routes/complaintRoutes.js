@@ -15,6 +15,7 @@ const {
   getPublicComplaintDensity,
   updateComplaint,
   deleteComplaint,
+  releaseComplaint,
 } = require('../controllers/complaintController');
 
 // All complaint routes are protected
@@ -25,6 +26,7 @@ router.get('/assignment-stats', getAssignmentStats);
 router.get('/density', authorize('admin'), getComplaintDensity);
 router.get('/public-density', getPublicComplaintDensity);
 router.post('/:id/claim', claimComplaint);
+router.post('/:id/release', releaseComplaint);
 
 router.route('/')
   .post(upload.single('image'), createComplaint)

@@ -7,7 +7,6 @@ import '../shared/providers/gvp_provider.dart';
 import '../shared/providers/available_tasks_provider.dart';
 import '../shared/providers/system_config_provider.dart';
 import '../shared/providers/admin_profile_providers.dart';
-import '../shared/providers/density_provider.dart';
 import 'providers/route_providers.dart';
 
 // ─── Auth State ─────────────────────────────────────────────────────
@@ -63,7 +62,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _ref.invalidate(adminStatsProvider);
     _ref.invalidate(adminActivityProvider);
     _ref.invalidate(adminHealthProvider);
-    _ref.invalidate(densityDataProvider);
   }
 
   /// Called once on app start — checks for stored session.

@@ -71,6 +71,15 @@ class ComplaintListNotifier extends StateNotifier<AsyncValue<List<ComplaintModel
     }
   }
 
+  Future<void> releaseComplaint(String id, {required String reason, String? details}) async {
+    try {
+      await _api.releaseComplaint(id, reason: reason, details: details);
+      await fetchComplaints();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   Future<ComplaintModel> updateComplaint({
     required String id,
     required String category,

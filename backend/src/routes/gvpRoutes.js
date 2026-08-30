@@ -12,6 +12,7 @@ const {
   assignWorkerToGVP,
   claimGVP,
   getGVPConfig,
+  releaseGVP,
 } = require('../controllers/gvpController');
 
 // All GVP routes are protected
@@ -21,9 +22,10 @@ router.use(protect);
 router.get('/config', getGVPConfig);
 router.post('/detect', detectGVPs);
 
-// Available & claim
+// Available & claim / release
 router.get('/available', getAvailableGVPs);
 router.post('/:id/claim', claimGVP);
+router.post('/:id/release', releaseGVP);
 
 // Work Progress & CRUD
 router.get('/:id/work-progress', getGVPWorkProgress);

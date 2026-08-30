@@ -597,6 +597,74 @@ const getGVPConfig = async (req, res, next) => {
   }
 };
 
+// @desc    Worker release/cancel assigned GVP
+// @route   POST /api/gvp/:id/release
+// @access  Private (Worker only)
+const releaseGVP = async (req, res, next) => {
+  try {
+    if (req.user.role !== 'worker') {
+      return res.status(403).json({ success: false, error: 'Only workers can release GVP assignments' });
+    }
+
+    const { reason, details } = req.body;
+
+    if (!reason || typeof reason !== 'string' || !reason.trim()) {
+      return res.status(400).json({ success: false, error: 'Please provide a reason for releasing this GVP assignment' });
+    }
+
+    const gvp = await GVP.findById(req.params.id);
+
+    if (!gvp) {
+      return res.status(404).json({ success: false, error: 'GVP not found' });
+    }
+
+    // Ownership check: task must be assigned to current worker
+    if (!gvp.assignedWorker || gvp.assignedWorker.toString() !== req.user.id) {
+      return res.status(403).json({ success: false, error: 'Not authorized to release this GVP' });
+    }
+
+    // Status check: cannot release resolved GVP
+    if (gvp.status === 'resolved') {
+      return res.status(409).json({ success: false, error: 'Cannot release an already resolved GVP task' });
+    }
+
+    const previousStatus = gvp.status;
+    const releasedAt = new Date();
+
+    gvp.assignedWorker = null;
+    gvp.status = 'active';
+    gvp.assignedBy = null;
+    gvp.assignedAt = null;
+    gvp.assignmentSource = 'WORKER_RELEASE';
+    gvp.assignmentHistory.push({
+      worker: req.user.id,
+      assignedBy: req.user.id,
+      source: 'WORKER_RELEASE',
+      action: 'RELEASED',
+      assignedAt: releasedAt,
+      releasedAt,
+      reason: reason.trim(),
+      details: details ? details.trim() : '',
+      previousStatus,
+      currentStatus: 'active',
+    });
+
+    await gvp.save();
+
+    const updatedGVP = await GVP.findById(gvp._id)
+      .populate('assignedWorker', 'name email phone')
+      .populate('reviewedBy', 'name email');
+
+    res.status(200).json({
+      success: true,
+      message: 'GVP assignment released successfully',
+      data: updatedGVP,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   detectGVPs,
   getGVPs,
@@ -608,4 +676,5 @@ module.exports = {
   assignWorkerToGVP,
   claimGVP,
   getGVPConfig,
+  releaseGVP,
 };

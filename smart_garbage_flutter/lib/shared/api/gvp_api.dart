@@ -46,6 +46,20 @@ class GVPApi {
     }
   }
 
+  /// Worker release GVP
+  Future<GVPModel> releaseGVP(String gvpId, {required String reason, String? details}) async {
+    try {
+      final body = <String, dynamic>{
+        'reason': reason,
+        if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+      };
+      final response = await _dio.post('${AppConstants.gvpEndpoint}/$gvpId/release', data: body);
+      return GVPModel.fromJson(response.data['data']);
+    } on DioException catch (e) {
+      throw Exception(e.response?.data['error'] ?? 'Failed to release GVP assignment');
+    }
+  }
+
   /// Get single GVP
   Future<GVPModel> getGVPById(String id) async {
     try {

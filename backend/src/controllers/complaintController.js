@@ -943,6 +943,73 @@ const deleteComplaint = async (req, res, next) => {
   }
 };
 
+// @desc    Worker release/cancel assigned complaint
+// @route   POST /api/complaints/:id/release
+// @access  Private (Worker only)
+const releaseComplaint = async (req, res, next) => {
+  try {
+    if (req.user.role !== 'worker') {
+      return res.status(403).json({ success: false, error: 'Only workers can release assignments' });
+    }
+
+    const { reason, details } = req.body;
+
+    if (!reason || typeof reason !== 'string' || !reason.trim()) {
+      return res.status(400).json({ success: false, error: 'Please provide a reason for releasing this assignment' });
+    }
+
+    const complaint = await Complaint.findById(req.params.id);
+
+    if (!complaint) {
+      return res.status(404).json({ success: false, error: 'Complaint not found' });
+    }
+
+    // Ownership check: task must be assigned to current worker
+    if (!complaint.assignedWorker || complaint.assignedWorker.toString() !== req.user.id) {
+      return res.status(403).json({ success: false, error: 'Not authorized to release this complaint' });
+    }
+
+    // Status check: cannot release resolved complaint
+    if (complaint.status === 'Resolved') {
+      return res.status(409).json({ success: false, error: 'Cannot release an already resolved complaint' });
+    }
+
+    const previousStatus = complaint.status;
+    const releasedAt = new Date();
+
+    complaint.assignedWorker = null;
+    complaint.status = 'Submitted';
+    complaint.assignedBy = null;
+    complaint.assignedAt = null;
+    complaint.assignmentSource = 'WORKER_RELEASE';
+    complaint.assignmentHistory.push({
+      worker: req.user.id,
+      assignedBy: req.user.id,
+      source: 'WORKER_RELEASE',
+      action: 'RELEASED',
+      assignedAt: releasedAt,
+      releasedAt,
+      reason: reason.trim(),
+      details: details ? details.trim() : '',
+      previousStatus,
+      currentStatus: 'Submitted',
+    });
+
+    await complaint.save();
+
+    const updatedComplaint = await Complaint.findById(complaint._id)
+      .populate('citizen', 'name email phone');
+
+    res.status(200).json({
+      success: true,
+      message: 'Complaint assignment released successfully',
+      data: updatedComplaint,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createComplaint,
   getComplaints,
@@ -956,6 +1023,7 @@ module.exports = {
   getPublicComplaintDensity,
   updateComplaint,
   deleteComplaint,
+  releaseComplaint,
 };
 
 

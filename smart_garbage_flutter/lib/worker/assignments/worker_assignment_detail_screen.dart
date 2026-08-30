@@ -10,6 +10,7 @@ import '../../shared/providers/complaint_provider.dart';
 import '../../shared/api/complaint_api.dart';
 import '../cleaning_proof/cleaning_verification_screen.dart';
 import 'worker_update_status_screen.dart';
+import 'release_assignment_modal.dart';
 
 class WorkerAssignmentDetailScreen extends ConsumerStatefulWidget {
   final String complaintId;
@@ -406,7 +407,7 @@ class _WorkerAssignmentDetailScreenState extends ConsumerState<WorkerAssignmentD
                                 }
                               },
                               icon: const Icon(Icons.edit_note_rounded, size: 20),
-                              label: const Text('Update Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              label: const Text('Update Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 50),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -417,7 +418,7 @@ class _WorkerAssignmentDetailScreenState extends ConsumerState<WorkerAssignmentD
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: SizedBox(
                             height: 50,
@@ -436,7 +437,7 @@ class _WorkerAssignmentDetailScreenState extends ConsumerState<WorkerAssignmentD
                                 }
                               },
                               icon: const Icon(Icons.cleaning_services_rounded, size: 20),
-                              label: const Text('Upload Proof', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              label: const Text('Upload Proof', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                               style: ElevatedButton.styleFrom(
                                 minimumSize: const Size(0, 50),
                                 backgroundColor: AppTheme.primary,
@@ -449,6 +450,33 @@ class _WorkerAssignmentDetailScreenState extends ConsumerState<WorkerAssignmentD
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final released = await ReleaseAssignmentModal.show(
+                            context,
+                            taskId: complaint.id,
+                            taskType: 'COMPLAINT',
+                            title: '${complaint.category} (${complaint.id.substring(complaint.id.length > 6 ? complaint.id.length - 6 : 0)})',
+                          );
+                          if (released == true && mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        },
+                        icon: const Icon(Icons.assignment_return_rounded, size: 18, color: AppTheme.error),
+                        label: const Text(
+                          'Release Assignment',
+                          style: TextStyle(color: AppTheme.error, fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppTheme.error),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
                   ],

@@ -5,7 +5,12 @@ const verificationSchema = new mongoose.Schema(
     complaintId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Complaint',
-      required: true,
+      default: null,
+    },
+    gvpId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'GVP',
+      default: null,
     },
     workerId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -59,6 +64,4 @@ const verificationSchema = new mongoose.Schema(
   }
 );
 
-const Verification = mongoose.model('Verification', verificationSchema);
-
-module.exports = Verification;
+module.exports = mongoose.model('Verification', verificationSchema);

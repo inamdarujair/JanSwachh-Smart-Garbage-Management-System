@@ -1,6 +1,7 @@
 const Verification = require('../models/Verification');
 const Complaint = require('../models/Complaint');
 const GVP = require('../models/GVP');
+const Route = require('../models/Route');
 const axios = require('axios');
 
 // Configure AI service URL
@@ -17,7 +18,7 @@ const getImageUrl = (req) => {
   return imageUrl;
 };
 
-// @desc    Upload 'before' cleaning photo
+// @desc    Upload 'before' cleaning photo for Complaint or GVP
 // @route   POST /api/verification/before
 // @access  Private (Worker only)
 const uploadBeforeImage = async (req, res, next) => {
@@ -26,51 +27,37 @@ const uploadBeforeImage = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Only workers can upload cleaning photos' });
     }
 
-    const { complaintId } = req.body;
-    if (!complaintId) {
-      return res.status(400).json({ success: false, error: 'Complaint ID is required' });
+    const taskId = req.body.complaintId || req.body.taskId || req.body.gvpId;
+    if (!taskId) {
+      return res.status(400).json({ success: false, error: 'Task ID is required' });
     }
 
-    let complaint = await Complaint.findById(complaintId);
-    let targetComplaintId = complaintId;
+    let complaint = await Complaint.findById(taskId);
+    let gvp = null;
 
     if (!complaint) {
-      // Check if complaintId is a GVP ID
-      const gvp = await GVP.findById(complaintId);
-      if (gvp) {
-        if (!gvp.assignedWorker || gvp.assignedWorker.toString() !== req.user.id) {
-          return res.status(403).json({ success: false, error: 'Not authorized for this GVP' });
-        }
-        if (gvp.sourceComplaints && gvp.sourceComplaints.length > 0) {
-          targetComplaintId = gvp.sourceComplaints[0].toString();
-          complaint = await Complaint.findById(targetComplaintId);
-        } else {
-          complaint = await Complaint.create({
-            category: 'GVP Waste Collection',
-            description: gvp.address || 'GVP Cleaning Operation',
-            address: gvp.address || '',
-            location: gvp.location,
-            citizen: req.user.id,
-            assignedWorker: req.user.id,
-            status: 'Cleaning',
-            priority: gvp.severity || 'Medium',
-          });
-          targetComplaintId = complaint._id.toString();
-          gvp.sourceComplaints.push(complaint._id);
-          await gvp.save();
-        }
-      } else {
-        return res.status(404).json({ success: false, error: 'Complaint or GVP not found' });
-      }
+      gvp = await GVP.findById(taskId);
     }
 
-    if (complaint && complaint.assignedWorker) {
-      if (complaint.assignedWorker.toString() !== req.user.id) {
-        const gvp = await GVP.findOne({ sourceComplaints: complaint._id, assignedWorker: req.user.id });
-        if (!gvp) {
-          return res.status(403).json({ success: false, error: 'Not authorized for this task' });
-        }
+    if (!complaint && !gvp) {
+      return res.status(404).json({ success: false, error: 'Task not found' });
+    }
+
+    // Verify worker authorization and update task status
+    if (complaint) {
+      if (complaint.assignedWorker && complaint.assignedWorker.toString() !== req.user.id) {
+        return res.status(403).json({ success: false, error: 'Not authorized for this complaint task' });
       }
+      complaint.status = 'Cleaning';
+      await complaint.save();
+    }
+
+    if (gvp) {
+      if (gvp.assignedWorker && gvp.assignedWorker.toString() !== req.user.id) {
+        return res.status(403).json({ success: false, error: 'Not authorized for this GVP task' });
+      }
+      gvp.status = 'active';
+      await gvp.save();
     }
 
     const imageUrl = getImageUrl(req);
@@ -78,14 +65,9 @@ const uploadBeforeImage = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Please provide an image' });
     }
 
-    // Update complaint status
-    if (complaint) {
-      complaint.status = 'Cleaning';
-      await complaint.save();
-    }
+    const query = complaint ? { complaintId: complaint._id } : { gvpId: gvp._id };
+    let verification = await Verification.findOne(query);
 
-    // Check if verification already exists, if so update it, else create
-    let verification = await Verification.findOne({ complaintId: targetComplaintId });
     if (verification) {
       verification.beforeImageUrl = imageUrl;
       verification.aiResult = 'pending';
@@ -96,7 +78,8 @@ const uploadBeforeImage = async (req, res, next) => {
       await verification.save();
     } else {
       verification = await Verification.create({
-        complaintId: targetComplaintId,
+        complaintId: complaint ? complaint._id : null,
+        gvpId: gvp ? gvp._id : null,
         workerId: req.user.id,
         beforeImageUrl: imageUrl,
         afterImageUrl: 'pending',
@@ -122,14 +105,17 @@ const uploadAfterImage = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Only workers can upload cleaning photos' });
     }
 
-    const { complaintId } = req.body;
-    if (!complaintId) {
-      return res.status(400).json({ success: false, error: 'Complaint ID is required' });
+    const taskId = req.body.complaintId || req.body.taskId || req.body.gvpId;
+    if (!taskId) {
+      return res.status(400).json({ success: false, error: 'Task ID is required' });
     }
 
-    let verification = await Verification.findOne({ complaintId });
+    let verification = await Verification.findOne({
+      $or: [{ complaintId: taskId }, { gvpId: taskId }],
+    });
+
     if (!verification) {
-      const gvp = await GVP.findById(complaintId);
+      const gvp = await GVP.findById(taskId);
       if (gvp && gvp.sourceComplaints && gvp.sourceComplaints.length > 0) {
         verification = await Verification.findOne({ complaintId: { $in: gvp.sourceComplaints } });
       }
@@ -140,7 +126,7 @@ const uploadAfterImage = async (req, res, next) => {
     }
 
     if (verification.workerId.toString() !== req.user.id) {
-      return res.status(403).json({ success: false, error: 'Not authorized' });
+      return res.status(403).json({ success: false, error: 'Not authorized for this verification' });
     }
 
     const imageUrl = getImageUrl(req);
@@ -163,7 +149,7 @@ const uploadAfterImage = async (req, res, next) => {
   }
 };
 
-// @desc    Analyze before/after images via AI
+// @desc    Analyze before/after images via Gemini AI
 // @route   POST /api/verification/analyze
 // @access  Private (Worker only)
 const analyzeVerification = async (req, res, next) => {
@@ -172,21 +158,24 @@ const analyzeVerification = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Only workers can request analysis' });
     }
 
-    const { complaintId } = req.body;
-    if (!complaintId) {
-      return res.status(400).json({ success: false, error: 'Complaint ID is required' });
+    const taskId = req.body.complaintId || req.body.taskId || req.body.gvpId;
+    if (!taskId) {
+      return res.status(400).json({ success: false, error: 'Task ID is required' });
     }
 
-    let verification = await Verification.findOne({ complaintId });
+    let verification = await Verification.findOne({
+      $or: [{ complaintId: taskId }, { gvpId: taskId }],
+    });
+
     if (!verification) {
-      const gvp = await GVP.findById(complaintId);
+      const gvp = await GVP.findById(taskId);
       if (gvp && gvp.sourceComplaints && gvp.sourceComplaints.length > 0) {
         verification = await Verification.findOne({ complaintId: { $in: gvp.sourceComplaints } });
       }
     }
 
     if (!verification || verification.afterImageUrl === 'pending') {
-      return res.status(400).json({ success: false, error: 'Both before and after images must be uploaded' });
+      return res.status(400).json({ success: false, error: 'Both before and after images must be uploaded before AI verification' });
     }
 
     if (verification.workerId.toString() !== req.user.id) {
@@ -203,17 +192,17 @@ const analyzeVerification = async (req, res, next) => {
       aiResponse = await axios.post(`${AI_SERVICE_URL}/ai/verify`, {
         before_url,
         after_url,
-        complaint_id: verification.complaintId.toString(),
+        complaint_id: (verification.complaintId || verification.gvpId || taskId).toString(),
       }, { timeout: 10000 });
     } catch (aiError) {
       const errorMsg = aiError.response?.data?.detail || aiError.message;
       console.error('AI Service Error:', errorMsg);
-      return res.status(500).json({ success: false, error: `Verification could not be completed: ${errorMsg}` });
+      return res.status(500).json({ success: false, error: `AI verification could not be completed: ${errorMsg}` });
     }
 
     const { cleaned, confidence_diff, garbage_before, garbage_after, note } = aiResponse.data;
 
-    // Update Verification
+    // Update Verification Record
     verification.aiResult = cleaned ? 'pass' : 'fail';
     verification.verified = cleaned;
     verification.confidence = confidence_diff || 0.0;
@@ -222,63 +211,72 @@ const analyzeVerification = async (req, res, next) => {
     verification.remarks = note || (cleaned ? 'Garbage substantially reduced.' : 'Garbage area still requires further cleaning.');
     await verification.save();
 
-    // If cleaned, update Complaint status to Resolved and update matching active Route Stop
+    // If cleaned, resolve task status & route stop
     if (cleaned) {
-      const complaint = await Complaint.findById(verification.complaintId);
-      if (complaint) {
-        complaint.status = 'Resolved';
-        await complaint.save();
+      // 1. Resolve Complaint if applicable
+      if (verification.complaintId) {
+        const complaint = await Complaint.findById(verification.complaintId);
+        if (complaint) {
+          complaint.status = 'Resolved';
+          await complaint.save();
+        }
+      }
 
-        let gvp = await GVP.findOne({ sourceComplaints: complaint._id });
-        if (!gvp) {
-          gvp = await GVP.findById(verification.complaintId);
+      // 2. Find target GVP
+      let gvp = null;
+      if (verification.gvpId) {
+        gvp = await GVP.findById(verification.gvpId);
+      } else if (verification.complaintId) {
+        gvp = await GVP.findOne({ sourceComplaints: verification.complaintId });
+      }
+
+      if (gvp) {
+        gvp.status = 'resolved';
+        await gvp.save();
+
+        // Also mark source complaints resolved
+        if (gvp.sourceComplaints && gvp.sourceComplaints.length > 0) {
+          await Complaint.updateMany(
+            { _id: { $in: gvp.sourceComplaints } },
+            { $set: { status: 'Resolved' } }
+          );
         }
 
-        if (gvp) {
-          const allComplaints = await Complaint.find({ _id: { $in: gvp.sourceComplaints } });
-          const allResolved = allComplaints.length > 0 && allComplaints.every((c) => c.status === 'Resolved');
-          if (allResolved) {
-            gvp.status = 'resolved';
-            await gvp.save();
-          }
+        // Mark matching route stop COMPLETED
+        const activeRoute = await Route.findOne({
+          worker: req.user.id,
+          status: { $in: ['ASSIGNED', 'IN_PROGRESS'] },
+        });
 
-          // Mark active route stop for worker as COMPLETED
-          const Route = require('../models/Route');
-          const activeRoute = await Route.findOne({
-            worker: req.user.id,
-            status: { $in: ['ASSIGNED', 'IN_PROGRESS'] },
-          });
+        if (activeRoute) {
+          const targetGvpId = gvp._id.toString();
+          const stop = activeRoute.gvpStops.find(
+            (s) => s.gvp.toString() === targetGvpId || (verification.complaintId && s.gvp.toString() === verification.complaintId.toString())
+          );
 
-          if (activeRoute) {
-            const targetGvpId = gvp._id.toString();
-            const stop = activeRoute.gvpStops.find(
-              (s) => s.gvp.toString() === targetGvpId || s.gvp.toString() === complaint._id.toString()
+          if (stop && stop.status !== 'COMPLETED') {
+            stop.status = 'COMPLETED';
+            stop.completedAt = new Date();
+
+            const allFinished = activeRoute.gvpStops.every(
+              (s) => s.status === 'COMPLETED' || s.status === 'SKIPPED'
             );
-
-            if (stop && stop.status !== 'COMPLETED') {
-              stop.status = 'COMPLETED';
-              stop.completedAt = new Date();
-
-              const allFinished = activeRoute.gvpStops.every(
-                (s) => s.status === 'COMPLETED' || s.status === 'SKIPPED'
+            if (allFinished) {
+              activeRoute.status = 'COMPLETED';
+              activeRoute.completedAt = new Date();
+            } else {
+              activeRoute.status = 'IN_PROGRESS';
+              const currentIndex = activeRoute.gvpStops.findIndex(
+                (s) => s.gvp.toString() === targetGvpId || (verification.complaintId && s.gvp.toString() === verification.complaintId.toString())
               );
-              if (allFinished) {
-                activeRoute.status = 'COMPLETED';
-                activeRoute.completedAt = new Date();
-              } else {
-                activeRoute.status = 'IN_PROGRESS';
-                const currentIndex = activeRoute.gvpStops.findIndex(
-                  (s) => s.gvp.toString() === targetGvpId || s.gvp.toString() === complaint._id.toString()
-                );
-                if (currentIndex !== -1 && currentIndex + 1 < activeRoute.gvpStops.length) {
-                  if (activeRoute.gvpStops[currentIndex + 1].status === 'PENDING') {
-                    activeRoute.gvpStops[currentIndex + 1].status = 'IN_PROGRESS';
-                    activeRoute.gvpStops[currentIndex + 1].startedAt = new Date();
-                  }
+              if (currentIndex !== -1 && currentIndex + 1 < activeRoute.gvpStops.length) {
+                if (activeRoute.gvpStops[currentIndex + 1].status === 'PENDING') {
+                  activeRoute.gvpStops[currentIndex + 1].status = 'IN_PROGRESS';
+                  activeRoute.gvpStops[currentIndex + 1].startedAt = new Date();
                 }
               }
-              await activeRoute.save();
             }
+            await activeRoute.save();
           }
         }
       }
@@ -293,13 +291,15 @@ const analyzeVerification = async (req, res, next) => {
   }
 };
 
-// @desc    Get verification for a complaint
+// @desc    Get verification for a complaint or GVP
 // @route   GET /api/verification/:complaintId
 // @access  Private
 const getVerification = async (req, res, next) => {
   try {
-    const { complaintId } = req.params;
-    let verification = await Verification.findOne({ complaintId });
+    const { complaintId } = req.params; // Can be complaintId or gvpId
+    let verification = await Verification.findOne({
+      $or: [{ complaintId }, { gvpId: complaintId }],
+    });
 
     if (!verification) {
       const gvp = await GVP.findById(complaintId);

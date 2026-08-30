@@ -11,6 +11,7 @@ import '../../shared/api/gvp_api.dart';
 import '../../shared/providers/gvp_provider.dart';
 import '../../shared/providers/complaint_provider.dart';
 import '../cleaning_proof/cleaning_verification_screen.dart';
+import '../assignments/release_assignment_modal.dart';
 import 'widgets/gvp_cleaning_verification_card.dart';
 
 class GVPWorkDetailsScreen extends ConsumerStatefulWidget {
@@ -112,25 +113,6 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
 
     final complaintsListJson = _progressData?['complaints'] as List<dynamic>? ?? [];
 
-    final primaryComplaintMap = complaintsListJson.isNotEmpty
-        ? Map<String, dynamic>.from(complaintsListJson.first)
-        : <String, dynamic>{};
-
-    final primaryComplaint = ComplaintModel(
-      id: primaryComplaintMap['id'] ?? primaryComplaintMap['_id'] ?? (gvp.sourceComplaintIds.isNotEmpty ? gvp.sourceComplaintIds.first : gvp.id),
-      citizen: primaryComplaintMap['citizen'] ?? 'N/A',
-      category: primaryComplaintMap['category'] ?? gvp.title,
-      description: primaryComplaintMap['description'] ?? (gvp.address.isNotEmpty ? gvp.address : 'GVP Location Cleaning'),
-      address: primaryComplaintMap['address'] ?? gvp.address,
-      location: primaryComplaintMap['location'] != null
-          ? Location.fromJson(primaryComplaintMap['location'])
-          : gvp.location,
-      imageUrl: primaryComplaintMap['imageUrl'] ?? '',
-      status: primaryComplaintMap['status'] ?? gvp.status,
-      priority: primaryComplaintMap['priority'] ?? gvp.severity,
-      createdAt: DateTime.tryParse(primaryComplaintMap['createdAt'] ?? '') ?? DateTime.now(),
-    );
-
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -147,6 +129,21 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.assignment_return_rounded, color: AppTheme.error),
+            tooltip: 'Release GVP Assignment',
+            onPressed: () async {
+              final released = await ReleaseAssignmentModal.show(
+                context,
+                taskId: gvp.id,
+                taskType: 'GVP',
+                title: gvp.title,
+              );
+              if (released == true && mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppTheme.onBackground),
             tooltip: 'Refresh GVP Details',
@@ -233,7 +230,6 @@ class _GVPWorkDetailsScreenState extends ConsumerState<GVPWorkDetailsScreen> {
             // Section 2: CLEANING VERIFICATION CARD
             GVPCleaningVerificationCard(
               gvp: gvp,
-              complaint: primaryComplaint,
               onWorkflowUpdated: () {
                 ref.read(gvpListProvider.notifier).fetchGVPs();
                 ref.read(complaintListProvider.notifier).fetchComplaints();

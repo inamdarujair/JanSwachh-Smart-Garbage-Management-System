@@ -62,16 +62,48 @@ const complaintSchema = new mongoose.Schema(
     },
     assignmentSource: {
       type: String,
-      enum: ['OFFICER', 'WORKER_SELF', null],
+      enum: ['OFFICER', 'WORKER_SELF', 'WORKER_RELEASE', null],
+      default: null,
+    },
+    reviewStatus: {
+      type: String,
+      enum: ['UNDER_REVIEW', 'APPROVED', 'REJECTED', 'REASSIGNED'],
+      default: 'UNDER_REVIEW',
+    },
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    reviewedAt: {
+      type: Date,
+      default: null,
+    },
+    reviewReason: {
+      type: String,
+      default: null,
+    },
+    reassignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    reassignedAt: {
+      type: Date,
       default: null,
     },
     assignmentHistory: [
       {
         worker: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
         assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-        source: { type: String, enum: ['OFFICER', 'WORKER_SELF'] },
+        source: { type: String, enum: ['OFFICER', 'WORKER_SELF', 'WORKER_RELEASE'] },
         assignedAt: { type: Date, default: Date.now },
-        action: { type: String, enum: ['ASSIGNED', 'REASSIGNED', 'SELF_CLAIMED'] },
+        releasedAt: { type: Date, default: null },
+        action: { type: String, enum: ['ASSIGNED', 'REASSIGNED', 'SELF_CLAIMED', 'RELEASED'] },
+        reason: { type: String, default: null },
+        details: { type: String, default: null },
+        previousStatus: { type: String, default: null },
+        currentStatus: { type: String, default: null },
       },
     ],
   },

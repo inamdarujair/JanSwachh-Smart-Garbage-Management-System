@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/map/sgms_map_config.dart';
 import '../../core/map/jan_swachh_gvp_marker.dart';
 import 'gvp_work_details_screen.dart';
+import '../assignments/release_assignment_modal.dart';
 
 class WorkerGVPScreen extends ConsumerWidget {
   const WorkerGVPScreen({super.key});
@@ -328,11 +329,38 @@ class _WorkerGVPCard extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: onTap,
-                        icon: const Icon(Icons.info_outline_rounded, size: 16),
-                        label: const Text('Details'),
+                        icon: const Icon(Icons.info_outline_rounded, size: 14),
+                        label: const Text('Details', style: TextStyle(fontSize: 11)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          ReleaseAssignmentModal.show(
+                            context,
+                            taskId: gvp.id,
+                            taskType: 'GVP',
+                            title: gvp.title,
+                          );
+                        },
+                        icon: const Icon(Icons.assignment_return_rounded, size: 14, color: AppTheme.error),
+                        label: const Text(
+                          'Release',
+                          style: TextStyle(color: AppTheme.error, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppTheme.error),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     Expanded(
                       flex: 2,
                       child: ElevatedButton.icon(
@@ -340,12 +368,13 @@ class _WorkerGVPCard extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        icon: const Icon(Icons.cleaning_services_rounded, size: 16),
+                        icon: const Icon(Icons.cleaning_services_rounded, size: 14),
                         label: const Text(
-                          'Clean & Upload Proof →',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                          'Clean & Upload',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
                         ),
                       ),
                     ),

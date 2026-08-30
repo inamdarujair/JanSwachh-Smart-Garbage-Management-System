@@ -81,4 +81,13 @@ class GVPListNotifier extends StateNotifier<AsyncValue<List<GVPModel>>> {
       rethrow;
     }
   }
+
+  Future<void> releaseGVP(String gvpId, {required String reason, String? details}) async {
+    try {
+      await _api.releaseGVP(gvpId, reason: reason, details: details);
+      await fetchGVPs();
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

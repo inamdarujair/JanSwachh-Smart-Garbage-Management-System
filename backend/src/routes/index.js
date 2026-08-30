@@ -7,6 +7,7 @@ const gvpRouter = require('./gvpRoutes');
 const verificationRouter = require('./verificationRoutes');
 const configRouter = require('./configRoutes');
 const routeRouter = require('./routeRoutes');
+const adminRouter = require('./adminRoutes');
 const stubRouter = require('./stubRouter');
 const chatbotRouter = require('./chatbotRoutes');
 const { protect, authorize } = require('../middleware/auth');
@@ -18,6 +19,9 @@ router.use('/health', healthRouter);
 
 // Auth (Phase 2)
 router.use('/api/auth', authRouter);
+
+// Admin Management
+router.use('/api/admin', adminRouter);
 
 // System Config
 router.use('/api/config', configRouter);

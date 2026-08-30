@@ -3,19 +3,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../../core/theme.dart';
+import '../../core/constants.dart';
 import '../../shared/components/app_card.dart';
 import '../../shared/components/buttons.dart';
 import '../../shared/components/section_header.dart';
 import '../../shared/components/status_badge.dart';
 import '../../shared/models/complaint_model.dart';
+import '../../shared/models/gvp_model.dart';
 import '../../shared/models/verification_model.dart';
 import '../../shared/providers/verification_provider.dart';
 import '../../shared/providers/complaint_provider.dart';
+import '../../shared/providers/gvp_provider.dart';
+import '../../shared/providers/available_tasks_provider.dart';
+import '../../core/providers/route_providers.dart';
 
 class CleaningVerificationScreen extends ConsumerStatefulWidget {
-  final ComplaintModel complaint;
+  final ComplaintModel? complaint;
+  final GVPModel? gvp;
 
-  const CleaningVerificationScreen({super.key, required this.complaint});
+  const CleaningVerificationScreen({
+    super.key,
+    this.complaint,
+    this.gvp,
+  }) : assert(complaint != null || gvp != null, 'Either complaint or gvp must be provided');
+
+  String get taskId => gvp?.id ?? complaint?.id ?? '';
+  String get taskTitle => gvp?.title ?? complaint?.category ?? 'Cleaning Task';
+  String get taskAddress => gvp?.address ?? complaint?.address ?? 'Location available';
 
   @override
   ConsumerState<CleaningVerificationScreen> createState() => _CleaningVerificationScreenState();
@@ -50,7 +64,10 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to select image: ${e.toString()}'), backgroundColor: AppTheme.error),
+          const SnackBar(
+            content: Text('Failed to select image. Please try again.'),
+            backgroundColor: AppTheme.error,
+          ),
         );
       }
     }
@@ -111,18 +128,24 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
     if (_beforeImage == null) return;
     setState(() => _isUploadingBefore = true);
     try {
-      await ref.read(verificationProvider(widget.complaint.id).notifier).uploadBeforeImage(_beforeImage!.path);
-      // Refresh complaints list
-      ref.read(complaintListProvider.notifier).fetchComplaints();
+      await ref.read(verificationProvider(widget.taskId).notifier).uploadBeforeImage(_beforeImage!.path);
+      _refreshAllProviders();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Before photo uploaded successfully!'), backgroundColor: AppTheme.primary),
+          const SnackBar(
+            content: Text('Before photo uploaded successfully!'),
+            backgroundColor: AppTheme.primary,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().replaceAll('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.error),
+          SnackBar(
+            content: Text(msg.contains('SocketException') || msg.contains('Network') ? 'Unable to upload photo. Connection failed.' : msg),
+            backgroundColor: AppTheme.error,
+          ),
         );
       }
     } finally {
@@ -134,18 +157,24 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
     if (_afterImage == null) return;
     setState(() => _isUploadingAfter = true);
     try {
-      await ref.read(verificationProvider(widget.complaint.id).notifier).uploadAfterImage(_afterImage!.path);
-      // Refresh complaints list
-      ref.read(complaintListProvider.notifier).fetchComplaints();
+      await ref.read(verificationProvider(widget.taskId).notifier).uploadAfterImage(_afterImage!.path);
+      _refreshAllProviders();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('After photo uploaded successfully!'), backgroundColor: AppTheme.primary),
+          const SnackBar(
+            content: Text('After photo uploaded successfully!'),
+            backgroundColor: AppTheme.primary,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().replaceAll('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.error),
+          SnackBar(
+            content: Text(msg.contains('SocketException') || msg.contains('Network') ? 'Unable to upload photo. Connection failed.' : msg),
+            backgroundColor: AppTheme.error,
+          ),
         );
       }
     } finally {
@@ -153,21 +182,39 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
     }
   }
 
-  Future<void> _analyze() async {
+  Future<void> _runAnalysis() async {
     setState(() => _isAnalyzing = true);
     try {
-      await ref.read(verificationProvider(widget.complaint.id).notifier).analyzeVerification();
-      // Refresh complaint list to update status if cleaned
-      ref.read(complaintListProvider.notifier).fetchComplaints();
+      final updatedVerification = await ref.read(verificationProvider(widget.taskId).notifier).analyzeVerification();
+      _refreshAllProviders();
+
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gemini AI Analysis Complete!'), backgroundColor: AppTheme.primary),
-        );
+        if (updatedVerification.aiResult == 'pass' || updatedVerification.verified == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✓ Cleaning Verified Successfully! Task completed.'),
+              backgroundColor: AppTheme.success,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Verification did not pass. Further cleaning is required.'),
+              backgroundColor: AppTheme.warning,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().replaceAll('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('AI Verification failed: ${e.toString()}'), backgroundColor: AppTheme.error),
+          SnackBar(
+            content: Text(msg.contains('AI') ? msg : 'AI verification could not be completed. Please try again.'),
+            backgroundColor: AppTheme.error,
+          ),
         );
       }
     } finally {
@@ -175,522 +222,297 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
     }
   }
 
+  void _refreshAllProviders() {
+    ref.read(complaintListProvider.notifier).fetchComplaints();
+    ref.read(gvpListProvider.notifier).fetchGVPs();
+    ref.invalidate(availableComplaintsProvider);
+    ref.invalidate(availableGvpsProvider);
+    ref.invalidate(workerActiveRouteProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final verificationState = ref.watch(verificationProvider(widget.complaint.id));
+    final verificationAsync = ref.watch(verificationProvider(widget.taskId));
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text('AI Cleaning Verification'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: verificationState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, size: 48, color: AppTheme.error),
-                const SizedBox(height: 16),
-                Text(err.toString(), textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => ref.refresh(verificationProvider(widget.complaint.id)),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
+        title: const Text(
+          'Cleaning Verification',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.onBackground),
         ),
-        data: (verification) {
-          final hasBeforeDb = verification != null && verification.beforeImageUrl.isNotEmpty;
-          final hasAfterDb = verification != null && verification.afterImageUrl.isNotEmpty && verification.afterImageUrl != 'pending';
-          final aiResult = verification?.aiResult ?? 'pending';
-
-          // Determine current step index (1..4)
-          int currentStep = 1;
-          if (hasBeforeDb) currentStep = 2;
-          if (hasBeforeDb && (_afterImage != null || hasAfterDb)) currentStep = 3;
-          if (aiResult != 'pending') currentStep = 4;
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Step Progress Header
-                _buildStepHeader(currentStep),
-                const SizedBox(height: 24),
-
-                // Complaint Context Summary Card
-                AppCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          widget.complaint.imageUrl,
-                          width: 60,
-                          height: 60,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            width: 60,
-                            height: 60,
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.broken_image, color: Colors.grey),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(widget.complaint.category, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                            const SizedBox(height: 2),
-                            Text(widget.complaint.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.onSurface, fontSize: 12)),
-                            const SizedBox(height: 6),
-                            StatusBadge(text: widget.complaint.status),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Step 1: Before Image
-                _buildImageStep(
-                  stepNumber: 1,
-                  title: 'Before Cleaning Photo',
-                  description: 'Capture a photo of the garbage area before you start cleaning.',
-                  imageFile: _beforeImage,
-                  imageUrl: hasBeforeDb ? verification.beforeImageUrl : null,
-                  onSelectPhoto: () => _showImageSourcePicker(true),
-                  onUpload: _uploadBefore,
-                  isUploading: _isUploadingBefore,
-                  isUploaded: hasBeforeDb,
-                ),
-
-                // Step 2: Cleaning In Progress Banner & Instructions
-                if (hasBeforeDb && !hasAfterDb && _afterImage == null) ...[
-                  const SizedBox(height: 20),
-                  AppCard(
-                    padding: const EdgeInsets.all(18),
-                    color: AppTheme.primary.withValues(alpha: 0.06),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.cleaning_services_rounded, color: AppTheme.primary, size: 22),
-                            SizedBox(width: 8),
-                            Text(
-                              'Cleaning in Progress',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.primary),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Instructions for Field Workers:',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.onBackground),
-                        ),
-                        const SizedBox(height: 8),
-                        _buildInstructionBullet('Clean the surrounding area properly.'),
-                        _buildInstructionBullet('Remove visible garbage.'),
-                        _buildInstructionBullet('Collect waste safely.'),
-                        _buildInstructionBullet('Follow applicable waste segregation procedures.'),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 44,
-                          child: ElevatedButton.icon(
-                            onPressed: () => _showImageSourcePicker(false),
-                            icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-                            label: const Text('I HAVE COMPLETED CLEANING', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                // Step 3: After Image & Side-by-Side Comparison
-                if (hasBeforeDb) ...[
-                  const SizedBox(height: 20),
-                  _buildImageStep(
-                    stepNumber: 2,
-                    title: 'After Cleaning Photo',
-                    description: 'Capture a photo of the cleaned area from the same angle.',
-                    imageFile: _afterImage,
-                    imageUrl: hasAfterDb ? verification.afterImageUrl : null,
-                    onSelectPhoto: () => _showImageSourcePicker(false),
-                    onUpload: _uploadAfter,
-                    isUploading: _isUploadingAfter,
-                    isUploaded: hasAfterDb,
-                  ),
-                ],
-
-                // Side-by-Side Comparison Preview
-                if (hasBeforeDb && (hasAfterDb || _afterImage != null)) ...[
-                  const SizedBox(height: 24),
-                  const SectionHeader(title: 'Side-by-Side Comparison'),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.network(verification.beforeImageUrl, height: 120, width: double.infinity, fit: BoxFit.cover),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text('BEFORE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTheme.secondary)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            if (hasAfterDb)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.network(verification.afterImageUrl, height: 120, width: double.infinity, fit: BoxFit.cover),
-                              )
-                            else if (_afterImage != null)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.file(_afterImage!, height: 120, width: double.infinity, fit: BoxFit.cover),
-                              ),
-                            const SizedBox(height: 4),
-                            const Text('AFTER', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTheme.primary)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-
-                const SizedBox(height: 28),
-
-                // Step 4: AI Analysis Trigger / Loading / Results
-                if (hasBeforeDb && hasAfterDb)
-                  if (_isAnalyzing)
-                    const AppCard(
-                      padding: EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          CircularProgressIndicator(color: AppTheme.primary),
-                          SizedBox(height: 16),
-                          Text('🤖 Gemini AI Analyzing...', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          SizedBox(height: 6),
-                          Text('Comparing Before & After photos for waste reduction', style: TextStyle(color: AppTheme.onSurface, fontSize: 13)),
-                        ],
-                      ),
-                    )
-                  else if (aiResult == 'pending')
-                    PrimaryButton(
-                      text: 'Verify Cleaning with Gemini AI',
-                      onPressed: _analyze,
-                      isLoading: _isAnalyzing,
-                      icon: Icons.auto_awesome_rounded,
-                    )
-                  else
-                    _buildResultCard(verification),
-              ],
-            ),
-          );
-        },
+        backgroundColor: AppTheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.onBackground),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: verificationAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => _buildMainBody(null),
+        data: (verification) => _buildMainBody(verification),
       ),
     );
   }
 
-  Widget _buildStepHeader(int currentStep) {
-    final steps = ['1. Before', '2. Clean', '3. After', '4. Verify'];
-    return Row(
-      children: List.generate(steps.length, (index) {
-        final stepNum = index + 1;
-        final isActive = stepNum <= currentStep;
-        return Expanded(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: isActive ? AppTheme.primary : AppTheme.surfaceVariant,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              steps[index],
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isActive ? Colors.white : AppTheme.onSurface,
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ),
-        );
-      }),
-    );
-  }
+  Widget _buildMainBody(VerificationModel? verification) {
+    final hasRemoteBefore = verification != null && verification.beforeImageUrl.isNotEmpty;
+    final hasRemoteAfter = verification != null &&
+        verification.afterImageUrl.isNotEmpty &&
+        verification.afterImageUrl != 'pending';
 
-  Widget _buildImageStep({
-    required int stepNumber,
-    required String title,
-    required String description,
-    File? imageFile,
-    String? imageUrl,
-    required VoidCallback onSelectPhoto,
-    required VoidCallback onUpload,
-    required bool isUploading,
-    required bool isUploaded,
-  }) {
-    return AppCard(
-      padding: const EdgeInsets.all(16),
+    final isVerified = verification != null && (verification.verified || verification.aiResult == 'pass');
+    final isFailed = verification != null && verification.aiResult == 'fail';
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(title: title),
-          const SizedBox(height: 4),
-          Text(description, style: const TextStyle(color: AppTheme.onSurface, fontSize: 13)),
-          const SizedBox(height: 14),
-
-          if (imageUrl != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(imageUrl, height: 160, width: double.infinity, fit: BoxFit.cover),
-            )
-          else if (imageFile != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.file(imageFile, height: 160, width: double.infinity, fit: BoxFit.cover),
-            )
-          else
-            GestureDetector(
-              onTap: onSelectPhoto,
-              child: Container(
-                height: 140,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppTheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
-                ),
-                child: const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_a_photo_rounded, size: 36, color: AppTheme.primary),
-                      SizedBox(height: 8),
-                      Text('Tap to select photo (Camera / Gallery)', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 13)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-          const SizedBox(height: 14),
-
-          if (!isUploaded && imageFile != null)
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onSelectPhoto,
-                    child: const Text('Change Photo'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: PrimaryButton(
-                    text: 'Upload Photo',
-                    onPressed: onUpload,
-                    isLoading: isUploading,
-                  ),
-                ),
-              ],
-            )
-          else if (isUploaded)
-            Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 20),
-                const SizedBox(width: 6),
-                const Text('Uploaded & Saved', style: TextStyle(color: AppTheme.success, fontWeight: FontWeight.bold, fontSize: 13)),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: onSelectPhoto,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Retake'),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildResultCard(VerificationModel verification) {
-    final isPass = verification.aiResult == 'pass' || verification.verified;
-
-    return AppCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          Icon(
-            isPass ? Icons.verified_rounded : Icons.cancel_rounded,
-            color: isPass ? AppTheme.success : AppTheme.error,
-            size: 64,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            isPass ? '✅ Cleaning Verified by Gemini AI' : '❌ Cleaning Not Verified',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: isPass ? AppTheme.success : AppTheme.error,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-
-          // Confidence & Garbage Metrics
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildStatItem('AI Confidence', '${(verification.confidence * 100).toStringAsFixed(1)}%'),
-              _buildStatItem('Garbage Before', '${verification.garbageBefore}'),
-              _buildStatItem('Garbage After', '${verification.garbageAfter}'),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          if (verification.cleaningStartedAt != null || verification.cleaningCompletedAt != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceVariant.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  if (verification.cleaningStartedAt != null)
-                    Text(
-                      'Started: ${_formatTime(verification.cleaningStartedAt!)}',
-                      style: TextStyle(fontSize: 11, color: AppTheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.w600),
-                    ),
-                  if (verification.cleaningCompletedAt != null)
-                    Text(
-                      'Completed: ${_formatTime(verification.cleaningCompletedAt!)}',
-                      style: TextStyle(fontSize: 11, color: AppTheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.w600),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.surfaceVariant),
-            ),
+          // Task Details Card
+          AppCard(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('AI Remarks:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                const SizedBox(height: 4),
-                Text(
-                  verification.remarks.isNotEmpty ? verification.remarks : (isPass ? 'Garbage substantially reduced.' : 'Garbage area still requires further cleaning.'),
-                  style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 13),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.taskTitle,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    StatusBadge(
+                      text: isVerified ? 'VERIFIED' : (isFailed ? 'REJECTED' : 'IN PROGRESS'),
+                      type: isVerified ? BadgeType.success : (isFailed ? BadgeType.error : BadgeType.warning),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        widget.taskAddress,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
 
-          if (isPass)
-            ElevatedButton.icon(
-              onPressed: () {
-                // Return to task list
-                Navigator.pop(context);
-              },
-              icon: const Icon(Icons.check_circle_outline_rounded),
-              label: const Text('Marked as Resolved'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.success,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 44),
+          // Section 1: BEFORE Photo
+          const SectionHeader(
+            title: '1. Before Cleaning Photo',
+            subtitle: 'Capture the site state prior to starting work',
+          ),
+          const SizedBox(height: 12),
+          _buildImageCard(
+            isBefore: true,
+            remoteUrl: hasRemoteBefore ? verification.beforeImageUrl : null,
+            localFile: _beforeImage,
+            isUploading: _isUploadingBefore,
+            onUpload: _uploadBefore,
+          ),
+          const SizedBox(height: 24),
+
+          // Section 2: AFTER Photo
+          const SectionHeader(
+            title: '2. After Cleaning Photo',
+            subtitle: 'Capture the site state after cleaning completion',
+          ),
+          const SizedBox(height: 12),
+          _buildImageCard(
+            isBefore: false,
+            remoteUrl: hasRemoteAfter ? verification.afterImageUrl : null,
+            localFile: _afterImage,
+            isUploading: _isUploadingAfter,
+            onUpload: _uploadAfter,
+            isDisabled: !hasRemoteBefore,
+          ),
+          const SizedBox(height: 24),
+
+          // Section 3: GEMINI AI VERIFICATION ACTION
+          const SectionHeader(
+            title: '3. AI Proof Verification',
+            subtitle: 'Run Gemini AI before & after comparative image analysis',
+          ),
+          const SizedBox(height: 12),
+
+          if (isVerified)
+            AppCard(
+              padding: const EdgeInsets.all(16),
+              color: AppTheme.success.withValues(alpha: 0.08),
+              child: Column(
+                children: [
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 24),
+                      SizedBox(width: 8),
+                      Text(
+                        '✓ Cleaning Verified by Gemini AI',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.success, fontSize: 15),
+                      ),
+                    ],
+                  ),
+                  if (verification.remarks.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      verification.remarks,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.8)),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else if (_isAnalyzing)
+            AppCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 12),
+                  Text(
+                    'AI is checking the cleaning...',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.onSurface.withValues(alpha: 0.8)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Analyzing before and after images for reduction', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
               ),
             )
           else
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _showImageSourcePicker(false),
-                    icon: const Icon(Icons.camera_alt_rounded),
-                    label: const Text('Retake After Photo'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _analyze,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry Verification'),
-                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: Colors.white),
-                  ),
-                ),
-              ],
+            PrimaryButton(
+              text: 'Verify Cleaning with AI',
+              icon: Icons.psychology_rounded,
+              onPressed: (hasRemoteBefore && hasRemoteAfter) ? _runAnalysis : null,
+              isLoading: _isAnalyzing,
             ),
+
+          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _buildStatItem(String label, String value) {
-    return Column(
-      children: [
-        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        const SizedBox(height: 4),
-        Text(label, style: const TextStyle(color: AppTheme.onSurface, fontSize: 11)),
-      ],
-    );
-  }
+  Widget _buildImageCard({
+    required bool isBefore,
+    required String? remoteUrl,
+    required File? localFile,
+    required bool isUploading,
+    required VoidCallback onUpload,
+    bool isDisabled = false,
+  }) {
+    final hasRemote = remoteUrl != null && remoteUrl.isNotEmpty;
+    final hasLocal = localFile != null;
 
-  String _formatTime(DateTime dt) {
-    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-  }
+    final displayUrl = hasRemote
+        ? (remoteUrl.startsWith('http') ? remoteUrl : '${AppConstants.apiBaseUrl}$remoteUrl')
+        : null;
 
-  Widget _buildInstructionBullet(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      color: isDisabled ? Colors.grey[100] : AppTheme.surface,
+      child: Column(
         children: [
-          const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary, fontSize: 14)),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 13, color: AppTheme.onSurface.withValues(alpha: 0.85)),
+          Container(
+            height: 180,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceVariant.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.surfaceVariant),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: hasLocal
+                  ? Image.file(localFile, fit: BoxFit.cover)
+                  : (hasRemote
+                      ? Image.network(
+                          displayUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.grey)),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              isBefore ? Icons.camera_alt_outlined : Icons.add_a_photo_outlined,
+                              size: 44,
+                              color: isDisabled ? Colors.grey : AppTheme.primary.withValues(alpha: 0.6),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              isDisabled
+                                  ? 'Upload Before Photo First'
+                                  : (isBefore ? 'No before photo uploaded' : 'No after photo uploaded'),
+                              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                            ),
+                          ],
+                        )),
             ),
           ),
+          const SizedBox(height: 12),
+
+          if (hasRemote)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.success.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 16),
+                  SizedBox(width: 6),
+                  Text('Uploaded & Saved', style: TextStyle(color: AppTheme.success, fontWeight: FontWeight.bold, fontSize: 12)),
+                ],
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: isDisabled ? null : () => _showImageSourcePicker(isBefore),
+                    icon: const Icon(Icons.photo_camera_rounded, size: 16),
+                    label: Text(hasLocal ? 'Change Photo' : 'Select Photo', style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+                if (hasLocal) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: isUploading ? null : onUpload,
+                      icon: isUploading
+                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.cloud_upload_rounded, size: 16),
+                      label: Text(isUploading ? 'Uploading...' : 'Upload Photo', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );

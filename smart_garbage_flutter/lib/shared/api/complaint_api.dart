@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/complaint_model.dart';
-import '../models/density_model.dart';
 import '../../core/api_client.dart';
 
 class ComplaintApi {
@@ -94,6 +93,20 @@ class ComplaintApi {
     }
   }
 
+  // Worker release complaint
+  Future<ComplaintModel> releaseComplaint(String complaintId, {required String reason, String? details}) async {
+    try {
+      final body = <String, dynamic>{
+        'reason': reason,
+        if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+      };
+      final response = await _dio.post('/api/complaints/$complaintId/release', data: body);
+      return ComplaintModel.fromJson(response.data['data']);
+    } on DioException catch (e) {
+      throw Exception(e.response?.data['error'] ?? 'Failed to release assignment');
+    }
+  }
+
   // Update status (Worker/Admin)
   Future<ComplaintModel> updateStatus(String complaintId, String status) async {
     try {
@@ -121,46 +134,6 @@ class ComplaintApi {
       return Map<String, dynamic>.from(response.data['data']);
     } on DioException catch (e) {
       throw Exception(e.response?.data['error'] ?? 'Failed to fetch assignment stats');
-    }
-  }
-
-  // Get complaint density data (Admin only)
-  Future<ComplaintDensityData> getComplaintDensity({
-    String? status,
-    String? priority,
-    String? timeframe,
-  }) async {
-    try {
-      final queryParams = <String, dynamic>{};
-      if (status != null && status.isNotEmpty) queryParams['status'] = status;
-      if (priority != null && priority.isNotEmpty) queryParams['priority'] = priority;
-      if (timeframe != null && timeframe.isNotEmpty) queryParams['timeframe'] = timeframe;
-
-      final response = await _dio.get('/api/complaints/density', queryParameters: queryParams);
-      return ComplaintDensityData.fromJson(response.data['data']);
-    } on DioException catch (e) {
-      throw Exception(e.response?.data['error'] ?? 'Failed to fetch complaint density');
-    }
-  }
-
-  // Get public complaint density data (Citizen safe)
-  Future<ComplaintDensityData> getPublicComplaintDensity({
-    String? status,
-    String? timeframe,
-  }) async {
-    try {
-      debugPrint('[CitizenHeatmap] API REQUEST STARTED: /api/complaints/public-density');
-      final queryParams = <String, dynamic>{};
-      if (status != null && status.isNotEmpty) queryParams['status'] = status;
-      if (timeframe != null && timeframe.isNotEmpty) queryParams['timeframe'] = timeframe;
-
-      final response = await _dio.get('/api/complaints/public-density', queryParameters: queryParams);
-      debugPrint('[CitizenHeatmap] API RESPONSE RECEIVED');
-      debugPrint('[CitizenHeatmap] HTTP STATUS: ${response.statusCode}');
-      return ComplaintDensityData.fromJson(response.data['data']);
-    } on DioException catch (e) {
-      debugPrint('[CitizenHeatmap] API FAILURE: HTTP ${e.response?.statusCode} - ${e.response?.data}');
-      throw Exception(e.response?.data['error'] ?? 'Failed to fetch public complaint density');
     }
   }
 

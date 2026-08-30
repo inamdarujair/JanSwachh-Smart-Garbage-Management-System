@@ -15,7 +15,7 @@ let adminId, workerId;
 let gvp1Id, gvp2Id, gvp3Id;
 
 beforeAll(async () => {
-  const testMongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/sgms_test_routes';
+  const testMongoUri = process.env.TEST_MONGO_URI || 'mongodb://localhost:27017/sgms_test';
   await mongoose.connect(testMongoUri, { serverSelectionTimeoutMS: 5000 });
   app = createApp();
 

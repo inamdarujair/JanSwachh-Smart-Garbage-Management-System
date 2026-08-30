@@ -4,26 +4,23 @@ import '../../../core/theme.dart';
 import '../../../core/constants.dart';
 import '../../../shared/components/app_card.dart';
 import '../../../shared/components/status_badge.dart';
-import '../../../shared/models/complaint_model.dart';
 import '../../../shared/models/gvp_model.dart';
 import '../../../shared/providers/verification_provider.dart';
 import '../../cleaning_proof/cleaning_verification_screen.dart';
 
 class GVPCleaningVerificationCard extends ConsumerWidget {
   final GVPModel gvp;
-  final ComplaintModel complaint;
   final VoidCallback? onWorkflowUpdated;
 
   const GVPCleaningVerificationCard({
     super.key,
     required this.gvp,
-    required this.complaint,
     this.onWorkflowUpdated,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final verificationAsync = ref.watch(verificationProvider(complaint.id));
+    final verificationAsync = ref.watch(verificationProvider(gvp.id));
 
     return verificationAsync.when(
       loading: () => const AppCard(
@@ -161,7 +158,7 @@ class GVPCleaningVerificationCard extends ConsumerWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => CleaningVerificationScreen(complaint: complaint),
+                    builder: (_) => CleaningVerificationScreen(gvp: gvp),
                   ),
                 ).then((_) {
                   if (onWorkflowUpdated != null) {

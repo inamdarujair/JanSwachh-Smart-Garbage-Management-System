@@ -9,6 +9,7 @@ import '../../shared/providers/complaint_provider.dart';
 import '../../shared/providers/gvp_provider.dart';
 import '../../shared/models/complaint_model.dart';
 import 'worker_assignment_detail_screen.dart';
+import 'release_assignment_modal.dart';
 
 class WorkerAssignmentsScreen extends ConsumerStatefulWidget {
   const WorkerAssignmentsScreen({super.key});
@@ -347,6 +348,45 @@ class _WorkerAssignmentsScreenState extends ConsumerState<WorkerAssignmentsScree
                                       ),
                                   ],
                                 ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _navigateToDetail(complaint),
+                                      icon: const Icon(Icons.info_outline_rounded, size: 15),
+                                      label: const Text('View Details', style: TextStyle(fontSize: 12)),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 10),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        ReleaseAssignmentModal.show(
+                                          context,
+                                          taskId: complaint.id,
+                                          taskType: 'COMPLAINT',
+                                          title: '${complaint.category} (${complaint.id.substring(complaint.id.length > 6 ? complaint.id.length - 6 : 0)})',
+                                        );
+                                      },
+                                      icon: const Icon(Icons.assignment_return_rounded, size: 15, color: AppTheme.error),
+                                      label: const Text(
+                                        'Release',
+                                        style: TextStyle(color: AppTheme.error, fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(color: AppTheme.error),
+                                        padding: const EdgeInsets.symmetric(vertical: 10),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
