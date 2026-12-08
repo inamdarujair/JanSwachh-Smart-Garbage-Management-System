@@ -4,13 +4,13 @@ class SystemConfigModel {
 
   const SystemConfigModel({
     this.allowWorkerSelfAssignment = true,
-    this.maxActiveTasksPerWorker = 8,
+    this.maxActiveTasksPerWorker = 10,
   });
 
   factory SystemConfigModel.fromJson(Map<String, dynamic> json) {
     return SystemConfigModel(
       allowWorkerSelfAssignment: json['allowWorkerSelfAssignment'] ?? true,
-      maxActiveTasksPerWorker: (json['maxActiveTasksPerWorker'] as num?)?.toInt() ?? 8,
+      maxActiveTasksPerWorker: (json['maxActiveTasksPerWorker'] as num?)?.toInt() ?? 10,
     );
   }
 

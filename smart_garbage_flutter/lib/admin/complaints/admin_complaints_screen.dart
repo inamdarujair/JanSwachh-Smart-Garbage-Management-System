@@ -409,10 +409,37 @@ class _AdminComplaintsScreenState extends ConsumerState<AdminComplaintsScreen> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        complaint.category,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.onBackground),
-                                        overflow: TextOverflow.ellipsis,
+                                      child: Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              complaint.category,
+                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.onBackground),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (complaint.isCctv) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: AppTheme.secondary.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: const Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.videocam_rounded, size: 10, color: AppTheme.secondary),
+                                                  SizedBox(width: 3),
+                                                  Text(
+                                                    'CCTV',
+                                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.secondary),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                     StatusBadge(text: complaint.status),

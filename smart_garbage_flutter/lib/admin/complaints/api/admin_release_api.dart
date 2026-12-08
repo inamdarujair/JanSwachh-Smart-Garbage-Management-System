@@ -12,6 +12,24 @@ class AdminReleaseApi {
 
   AdminReleaseApi(this._dio);
 
+  String _extractErrorMessage(DioException e, String fallback) {
+    if (e.response?.data is Map) {
+      final map = e.response!.data as Map;
+      if (map['error'] != null && map['error'].toString().trim().isNotEmpty) {
+        return map['error'].toString().trim();
+      }
+      if (map['message'] != null && map['message'].toString().trim().isNotEmpty) {
+        return map['message'].toString().trim();
+      }
+    } else if (e.response?.data is String && (e.response!.data as String).trim().isNotEmpty) {
+      return (e.response!.data as String).trim();
+    }
+    if (e.message != null && e.message!.trim().isNotEmpty) {
+      return e.message!.trim();
+    }
+    return fallback;
+  }
+
   Future<Map<String, dynamic>> getReleasedAssignments({
     String? search,
     String? type,
@@ -33,7 +51,7 @@ class AdminReleaseApi {
       );
       return Map<String, dynamic>.from(response.data);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['error'] ?? 'Failed to fetch released assignments');
+      throw Exception(_extractErrorMessage(e, 'Failed to fetch released assignments'));
     }
   }
 
@@ -45,7 +63,7 @@ class AdminReleaseApi {
       );
       return Map<String, dynamic>.from(response.data['data']);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['error'] ?? 'Failed to fetch assignment details');
+      throw Exception(_extractErrorMessage(e, 'Failed to fetch assignment details'));
     }
   }
 
@@ -63,7 +81,7 @@ class AdminReleaseApi {
       };
       await _dio.post('/api/admin/released-assignments/$id/review', data: body);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['error'] ?? 'Failed to process review');
+      throw Exception(_extractErrorMessage(e, 'Failed to process review'));
     }
   }
 
@@ -79,7 +97,7 @@ class AdminReleaseApi {
       };
       await _dio.post('/api/admin/released-assignments/$id/reassign', data: body);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['error'] ?? 'Failed to reassign task');
+      throw Exception(_extractErrorMessage(e, 'Failed to reassign task'));
     }
   }
 }

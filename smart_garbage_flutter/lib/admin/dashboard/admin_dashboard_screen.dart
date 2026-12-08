@@ -16,6 +16,8 @@ import '../../shared/models/gvp_model.dart';
 import '../complaints/admin_complaints_screen.dart';
 import '../routes/admin_routes_screen.dart';
 import '../routes/create_route_wizard_screen.dart';
+import '../cctv/cctv_dashboard_screen.dart';
+import '../cctv/cctv_video_history_screen.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -37,47 +39,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         lng <= 180.0 &&
         !(lat == 0.0 && lng == 0.0);
   }
-
-  BadgeType _getStatusBadgeType(String status) {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return BadgeType.success;
-      case 'recommended':
-        return BadgeType.warning;
-      case 'rejected':
-        return BadgeType.error;
-      default:
-        return BadgeType.neutral;
-    }
-  }
-
-  BadgeType _getSeverityBadgeType(String severity) {
-    switch (severity.toLowerCase()) {
-      case 'critical':
-        return BadgeType.error;
-      case 'high':
-        return BadgeType.warning;
-      case 'medium':
-        return BadgeType.info;
-      default:
-        return BadgeType.neutral;
-    }
-  }
-
-  Color _getMarkerColor(String severity) {
-    switch (severity.toLowerCase()) {
-      case 'critical':
-        return Colors.red;
-      case 'high':
-        return Colors.orange;
-      case 'medium':
-        return Colors.teal;
-      case 'low':
-      default:
-        return Colors.blue;
-    }
-  }
-
   void _showGVPDetails(GVPModel gvp) {
     GvpDetailModalSheet.show(context, gvp);
   }
@@ -321,6 +282,99 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           ),
                           icon: const Icon(Icons.add_road_rounded, size: 16),
                           label: const Text('Create Route', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // CCTV AI Surveillance Quick Action (Phase 1)
+            const SectionHeader(
+              title: 'CCTV AI Surveillance',
+              subtitle: 'Monitor hotspot dumping & review surveillance footage',
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.secondary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.videocam_rounded, color: AppTheme.secondary, size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Text(
+                                  'CCTV Surveillance Hub',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppTheme.onBackground),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primary.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    'PHASE 5',
+                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.primary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Stage recorded videos, validate metadata & review hotspot detections.',
+                              style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.7)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const CctvVideoHistoryScreen()),
+                            );
+                          },
+                          icon: const Icon(Icons.history_rounded, size: 16),
+                          label: const Text('Video Archive', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const CctvDashboardScreen()),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.secondary,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.dashboard_customize_rounded, size: 16),
+                          label: const Text('Open Hub', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                         ),
                       ),
                     ],

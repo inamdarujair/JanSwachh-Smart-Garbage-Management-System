@@ -65,6 +65,16 @@ const complaintSchema = new mongoose.Schema(
       enum: ['OFFICER', 'WORKER_SELF', 'WORKER_RELEASE', null],
       default: null,
     },
+    sourceType: {
+      type: String,
+      enum: ['CITIZEN', 'CCTV'],
+      default: 'CITIZEN',
+    },
+    cctvDetection: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CctvDetection',
+      default: null,
+    },
     reviewStatus: {
       type: String,
       enum: ['UNDER_REVIEW', 'APPROVED', 'REJECTED', 'REASSIGNED'],
@@ -104,6 +114,10 @@ const complaintSchema = new mongoose.Schema(
         details: { type: String, default: null },
         previousStatus: { type: String, default: null },
         currentStatus: { type: String, default: null },
+        reviewStatus: { type: String, enum: ['UNDER_REVIEW', 'APPROVED', 'REJECTED', 'REASSIGNED'], default: 'UNDER_REVIEW' },
+        reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        reviewedAt: { type: Date, default: null },
+        reviewReason: { type: String, default: null },
       },
     ],
   },
@@ -118,6 +132,8 @@ complaintSchema.index({ location: '2dsphere' });
 // Indexes for fast worker-specific assignment lookups
 complaintSchema.index({ assignedWorker: 1 });
 complaintSchema.index({ assignedWorker: 1, status: 1 });
+complaintSchema.index({ cctvDetection: 1 }, { sparse: true });
+complaintSchema.index({ sourceType: 1 });
 
 const Complaint = mongoose.model('Complaint', complaintSchema);
 

@@ -113,9 +113,31 @@ class _AdminAssignWorkerScreenState extends ConsumerState<AdminAssignWorkerScree
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.complaint.category, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(widget.complaint.category, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            ),
+                            if (widget.complaint.isCctv)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.secondary.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'CCTV SOURCE',
+                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.secondary),
+                                ),
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 4),
                         Text(widget.complaint.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.onSurface)),
+                        if (widget.complaint.isCctv && widget.complaint.cctvCameraSource != null) ...[
+                          const SizedBox(height: 4),
+                          Text('Camera: ${widget.complaint.cctvCameraSource}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primary)),
+                        ],
                         const SizedBox(height: 8),
                         StatusBadge(text: widget.complaint.status),
                       ],

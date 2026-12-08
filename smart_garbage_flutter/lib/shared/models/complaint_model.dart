@@ -47,6 +47,12 @@ class ComplaintModel {
   final DateTime? assignedAt;
   final double? distanceKm;
   final DateTime createdAt;
+  final String sourceType; // 'CITIZEN' or 'CCTV'
+  final dynamic cctvDetection;
+  final String reviewStatus;
+  final dynamic reviewedBy;
+  final DateTime? reviewedAt;
+  final String? reviewNotes;
 
   ComplaintModel({
     required this.id,
@@ -64,6 +70,12 @@ class ComplaintModel {
     this.assignedAt,
     this.distanceKm,
     required this.createdAt,
+    this.sourceType = 'CITIZEN',
+    this.cctvDetection,
+    this.reviewStatus = 'UNDER_REVIEW',
+    this.reviewedBy,
+    this.reviewedAt,
+    this.reviewNotes,
   });
 
   static String _parseId(dynamic val) {
@@ -107,7 +119,29 @@ class ComplaintModel {
       assignedAt: json['assignedAt'] != null ? DateTime.tryParse(json['assignedAt']) : null,
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt']) ?? DateTime.now() : DateTime.now(),
+      sourceType: json['sourceType']?.toString().toUpperCase() ?? 'CITIZEN',
+      cctvDetection: json['cctvDetection'],
+      reviewStatus: json['reviewStatus']?.toString().toUpperCase() ?? 'UNDER_REVIEW',
+      reviewedBy: json['reviewedBy'],
+      reviewedAt: json['reviewedAt'] != null ? DateTime.tryParse(json['reviewedAt']) : null,
+      reviewNotes: json['reviewNotes']?.toString() ?? json['reviewReason']?.toString(),
     );
+  }
+
+  bool get isCctv => sourceType == 'CCTV';
+
+  String? get cctvCameraSource {
+    if (cctvDetection is Map<String, dynamic>) {
+      return cctvDetection['cameraSource']?.toString();
+    }
+    return null;
+  }
+
+  String? get cctvIncidentGroup {
+    if (cctvDetection is Map<String, dynamic>) {
+      return cctvDetection['incidentGroup']?.toString();
+    }
+    return null;
   }
 
   static String _formatImageUrl(String url) {

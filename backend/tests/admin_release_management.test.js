@@ -187,10 +187,50 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     expect(updated.reviewStatus).toBe('REASSIGNED');
   });
 
-  it('7. Reassigning to a worker with 8 active tasks returns 400 Worker capacity reached', async () => {
-    // Fill Worker 2 with 8 active complaints
+  it('6b. Admin rejects release with reason -> task restored back to releasing worker', async () => {
+    // Create another complaint and release it as Worker 1
+    const compToReject = await Complaint.create({
+      citizen: citizenId,
+      category: 'Recyclables',
+      description: 'Cartons piling up',
+      location: { type: 'Point', coordinates: [72.84, 19.01] },
+      imageUrl: 'http://example.com/box.jpg',
+      assignedWorker: worker1Id,
+      status: 'In Progress',
+    });
+    const compId = compToReject._id.toString();
+
+    await request(app)
+      .post(`/api/complaints/${compId}/release`)
+      .set('Authorization', `Bearer ${worker1Token}`)
+      .send({ reason: 'Personal emergency' });
+
+    // Admin rejects release request with reason
+    const res = await request(app)
+      .post(`/api/admin/released-assignments/${compId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ action: 'REJECT', type: 'COMPLAINT', reason: 'Emergency resolved, please complete task' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.reviewStatus).toBe('REJECTED');
+
+    const restored = await Complaint.findById(compId);
+    expect(restored.assignedWorker.toString()).toBe(worker1Id);
+    expect(restored.status).toBe('In Progress');
+    expect(restored.reviewStatus).toBe('REJECTED');
+  });
+
+  it('7. Reassigning to a worker with 10 active tasks returns 400 Worker capacity reached', async () => {
+    const config = await SystemConfig.getConfig();
+    const maxCapacity = config.maxActiveTasksPerWorker;
+
+    // Check how many tasks Worker 2 currently has
+    const currentActive = await Complaint.countDocuments({ assignedWorker: worker2Id, status: { $ne: 'Resolved' } });
+    const needToCreate = maxCapacity - currentActive;
+
     const complaintsToCreate = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < needToCreate; i++) {
       complaintsToCreate.push({
         citizen: citizenId,
         category: 'General Waste',
@@ -203,7 +243,7 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     }
     await Complaint.insertMany(complaintsToCreate);
 
-    // Worker 2 now has 1 (reassigned testComplaint) + 7 = 8 active tasks!
+    // Worker 2 now has exactly maxCapacity active tasks!
     const extraComplaint = await Complaint.create({
       citizen: citizenId,
       category: 'Organic',
@@ -222,5 +262,69 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     expect(res.statusCode).toBe(400);
     expect(res.body.success).toBe(false);
     expect(res.body.error).toContain('Worker capacity reached');
+  });
+
+  it('8. Worker capacity explicitly respects the configured limit of 8 active tasks', async () => {
+    // Set system config limit to 8
+    const config = await SystemConfig.getConfig();
+    config.maxActiveTasksPerWorker = 8;
+    await config.save();
+
+    // Reset Worker 1 complaints to exactly 7 active tasks
+    await Complaint.deleteMany({ assignedWorker: worker1Id });
+    const complaintsTo7 = [];
+    for (let i = 0; i < 7; i++) {
+      complaintsTo7.push({
+        citizen: citizenId,
+        category: 'General Waste',
+        description: `Capacity test item ${i}`,
+        location: { type: 'Point', coordinates: [72.84, 19.01] },
+        imageUrl: 'http://example.com/item.jpg',
+        assignedWorker: worker1Id,
+        status: 'Assigned',
+      });
+    }
+    await Complaint.insertMany(complaintsTo7);
+
+    // Create 8th complaint and release it
+    const task8 = await Complaint.create({
+      citizen: citizenId,
+      category: 'General Waste',
+      description: '8th task item',
+      location: { type: 'Point', coordinates: [72.84, 19.01] },
+      imageUrl: 'http://example.com/item8.jpg',
+      assignedWorker: worker2Id,
+      status: 'Submitted',
+    });
+
+    // Reassigning 8th task to Worker 1 should SUCCEED (7 -> 8 tasks)
+    const res8 = await request(app)
+      .post(`/api/admin/released-assignments/${task8._id}/reassign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ newWorkerId: worker1Id, type: 'COMPLAINT' });
+
+    expect(res8.statusCode).toBe(200);
+    expect(res8.body.success).toBe(true);
+
+    // Create 9th complaint and attempt to reassign to Worker 1 (who now has 8 tasks)
+    const task9 = await Complaint.create({
+      citizen: citizenId,
+      category: 'General Waste',
+      description: '9th task item',
+      location: { type: 'Point', coordinates: [72.84, 19.01] },
+      imageUrl: 'http://example.com/item9.jpg',
+      assignedWorker: worker2Id,
+      status: 'Submitted',
+    });
+
+    const res9 = await request(app)
+      .post(`/api/admin/released-assignments/${task9._id}/reassign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ newWorkerId: worker1Id, type: 'COMPLAINT' });
+
+    expect(res9.statusCode).toBe(400);
+    expect(res9.body.success).toBe(false);
+    expect(res9.body.error).toContain('Worker capacity reached');
+    expect(res9.body.error).toContain('limit is 8');
   });
 });

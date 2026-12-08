@@ -8,6 +8,10 @@ const startServer = async () => {
     // Connect to MongoDB Atlas (fatal if connection fails)
     await connectDB();
 
+    // Initialize durable CCTV background processing worker
+    const CctvJobService = require('./services/cctvJobService');
+    CctvJobService.startWorker();
+
     const app = createApp();
 
     const server = app.listen(PORT, HOST, () => {
@@ -19,6 +23,7 @@ const startServer = async () => {
     // Graceful shutdown
     const shutdown = async (signal) => {
       console.log(`\n[WARN] ${signal} received. Shutting down gracefully...`);
+      CctvJobService.stopWorker();
       server.close(() => {
         console.log('[SERVER] HTTP server closed.');
         process.exit(0);

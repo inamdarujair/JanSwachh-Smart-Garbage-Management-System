@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../../shared/components/status_badge.dart';
-import '../../../shared/components/app_card.dart';
 import '../providers/admin_release_provider.dart';
 import 'reassign_worker_modal.dart';
 

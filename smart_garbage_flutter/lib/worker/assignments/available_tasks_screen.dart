@@ -193,10 +193,10 @@ class _AvailableTasksScreenState extends ConsumerState<AvailableTasksScreen> wit
     final user = authState.user;
     final isOnDuty = user?.isOnDuty ?? true;
     final workload = user?.workload ?? 'LOW';
-    final activeTasks = (user?.pendingTaskCount ?? 0) + (user?.inProgressTaskCount ?? 0);
+    final activeTasks = user?.activeTasksCount ?? 0;
 
     final allowSelfAssign = systemConfigState.value?.allowWorkerSelfAssignment ?? true;
-    final maxTasks = systemConfigState.value?.maxActiveTasksPerWorker ?? 8;
+    final maxTasks = systemConfigState.value?.maxActiveTasksPerWorker ?? 10;
 
     return Scaffold(
       backgroundColor: AppTheme.background,

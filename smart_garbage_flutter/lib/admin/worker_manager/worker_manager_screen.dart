@@ -144,23 +144,24 @@ class _WorkerCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Dynamic calculations from actual assigned items if worker metrics are 0
     final gvpCount = assignedGvps.length;
+    final activeGvpCount = assignedGvps.where((g) => g.status != 'resolved').length;
     final complaintCount = assignedComplaints.length;
     final completedCount = assignedComplaints.where((c) => c.status == 'Resolved').length;
     final inProgressCount = assignedComplaints.where((c) => c.status == 'In Progress').length;
     final pendingCount = assignedComplaints.where((c) => c.status != 'Resolved' && c.status != 'In Progress').length;
     final totalTasks = gvpCount + complaintCount;
-    final activeCount = pendingCount + inProgressCount;
+    final activeCount = pendingCount + inProgressCount + activeGvpCount;
 
     final completionRate = worker.completionRate != 100 || totalTasks == 0
         ? worker.completionRate
         : (totalTasks > 0 ? ((completedCount / totalTasks) * 100).round() : 100);
 
     String workload = worker.workload;
-    if (activeCount > 7) {
+    if (activeCount >= 8) {
       workload = 'HIGH';
     } else if (activeCount >= 4) {
       workload = 'MEDIUM';
-    } else if (activeCount >= 0 && activeCount <= 3) {
+    } else {
       workload = 'LOW';
     }
 

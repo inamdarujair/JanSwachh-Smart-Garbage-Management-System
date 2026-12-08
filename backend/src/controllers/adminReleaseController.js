@@ -224,6 +224,11 @@ const reviewReleasedAssignment = async (req, res, next) => {
     if (!doc && !type) {
       doc = await GVP.findById(req.params.id);
     }
+    if (!doc && type) {
+      // Fallback in case type parameter was inverted
+      const AltModel = isGVP ? Complaint : GVP;
+      doc = await AltModel.findById(req.params.id);
+    }
 
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Assignment not found' });
@@ -236,13 +241,80 @@ const reviewReleasedAssignment = async (req, res, next) => {
     doc.reviewedAt = new Date();
     doc.reviewReason = reason ? reason.trim() : null;
 
-    // Update reviewStatus on the latest release history entry
+    // Find the latest release entry
+    let latestRelease = null;
     if (doc.assignmentHistory && doc.assignmentHistory.length > 0) {
       for (let i = doc.assignmentHistory.length - 1; i >= 0; i--) {
         if (doc.assignmentHistory[i].action === 'RELEASED') {
           doc.assignmentHistory[i].reviewStatus = reviewStatus;
+          doc.assignmentHistory[i].reviewedBy = req.user.id;
+          doc.assignmentHistory[i].reviewedAt = doc.reviewedAt;
+          doc.assignmentHistory[i].reviewReason = doc.reviewReason;
+          latestRelease = doc.assignmentHistory[i];
           break;
         }
+      }
+    }
+
+    if (reviewStatus === 'APPROVED') {
+      // Release is approved: assignment is confirmed unassigned and ready for reassignment
+      doc.assignedWorker = null;
+      doc.assignedBy = null;
+      doc.assignedAt = null;
+      if (doc.status !== 'Resolved' && doc.status !== 'resolved') {
+        const isDocGvp = doc instanceof GVP || (!doc.citizen && doc.complaintCount !== undefined);
+        doc.status = isDocGvp ? 'active' : 'Submitted';
+      }
+    } else if (reviewStatus === 'REJECTED') {
+      // Release is rejected: task is restored back to the worker who requested release
+      const workerToRestore = latestRelease?.worker;
+      if (workerToRestore) {
+        // Capacity check before assigning back to the worker
+        const config = await SystemConfig.getConfig();
+        const maxCapacity = config.maxActiveTasksPerWorker || 10;
+
+        const activeComplaints = await Complaint.countDocuments({
+          assignedWorker: workerToRestore,
+          status: { $ne: 'Resolved' },
+          _id: { $ne: doc._id },
+        });
+        const activeGvps = await GVP.countDocuments({
+          assignedWorker: workerToRestore,
+          status: { $ne: 'resolved' },
+          _id: { $ne: doc._id },
+        });
+        const totalActive = activeComplaints + activeGvps;
+
+        if (totalActive >= maxCapacity) {
+          const restoringWorker = await User.findById(workerToRestore);
+          const workerName = restoringWorker?.name || 'Worker';
+          return res.status(400).json({
+            success: false,
+            error: `Cannot reject release. ${workerName} already has ${totalActive} active tasks (limit is ${maxCapacity}). Please reassign the task instead.`,
+          });
+        }
+
+        const isDocGvp = doc instanceof GVP || (!doc.citizen && doc.complaintCount !== undefined);
+        doc.assignedWorker = workerToRestore;
+        doc.assignedBy = req.user.id;
+        doc.assignedAt = new Date();
+        doc.assignmentSource = 'OFFICER';
+        doc.status = latestRelease.previousStatus || (isDocGvp ? 'active' : 'Assigned');
+
+        doc.assignmentHistory.push({
+          worker: workerToRestore,
+          assignedBy: req.user.id,
+          source: 'OFFICER',
+          action: 'REASSIGNED',
+          assignedAt: new Date(),
+          reason: `Release rejected by Admin: ${reason.trim()}`,
+          previousStatus: 'Submitted',
+          currentStatus: doc.status,
+          reviewStatus: 'REJECTED',
+          reviewedBy: req.user.id,
+          reviewedAt: doc.reviewedAt,
+          reviewReason: doc.reviewReason,
+        });
       }
     }
 
@@ -257,6 +329,8 @@ const reviewReleasedAssignment = async (req, res, next) => {
         reviewedBy: req.user.id,
         reviewedAt: doc.reviewedAt,
         reviewReason: doc.reviewReason,
+        assignedWorker: doc.assignedWorker,
+        status: doc.status,
       },
     });
   } catch (error) {
@@ -282,7 +356,7 @@ const reassignReleasedAssignment = async (req, res, next) => {
 
     // Capacity Check
     const config = await SystemConfig.getConfig();
-    const maxCapacity = config.maxActiveTasksPerWorker || 8;
+    const maxCapacity = config.maxActiveTasksPerWorker || 10;
 
     const activeComplaints = await Complaint.countDocuments({
       assignedWorker: newWorkerId,
@@ -308,6 +382,10 @@ const reassignReleasedAssignment = async (req, res, next) => {
     if (!doc && !type) {
       doc = await GVP.findById(req.params.id);
     }
+    if (!doc && type) {
+      const AltModel = isGVP ? Complaint : GVP;
+      doc = await AltModel.findById(req.params.id);
+    }
 
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Assignment not found' });
@@ -318,7 +396,8 @@ const reassignReleasedAssignment = async (req, res, next) => {
     doc.assignedBy = req.user.id;
     doc.assignedAt = new Date();
     doc.assignmentSource = 'OFFICER';
-    doc.status = isGVP ? 'active' : 'Assigned';
+    const isDocGvp = doc instanceof GVP || (!doc.citizen && doc.complaintCount !== undefined);
+    doc.status = isDocGvp ? 'active' : 'Assigned';
     doc.reviewStatus = 'REASSIGNED';
     doc.reassignedTo = newWorkerId;
     doc.reassignedAt = new Date();
@@ -330,6 +409,11 @@ const reassignReleasedAssignment = async (req, res, next) => {
       action: 'REASSIGNED',
       assignedAt: new Date(),
       previousWorker,
+      previousStatus: 'Submitted',
+      currentStatus: doc.status,
+      reviewStatus: 'REASSIGNED',
+      reviewedBy: req.user.id,
+      reviewedAt: new Date(),
     });
 
     await doc.save();

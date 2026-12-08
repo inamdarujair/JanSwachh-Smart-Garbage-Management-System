@@ -86,10 +86,15 @@ const getComplaints = async (req, res, next) => {
       query.status = req.query.status;
     }
 
+    if (req.query.sourceType) {
+      query.sourceType = req.query.sourceType;
+    }
+
     const complaints = await Complaint.find(query)
       .populate('citizen', 'name email phone')
       .populate('assignedWorker', 'name email phone')
       .populate('assignedBy', 'name email')
+      .populate('cctvDetection', 'cameraSource category confidence timestampSeconds snapshotPath incidentGroup reviewStatus')
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -112,6 +117,10 @@ const getAvailableComplaints = async (req, res, next) => {
     const query = {
       assignedWorker: null,
       status: { $ne: 'Resolved' },
+      $or: [
+        { sourceType: { $ne: 'CCTV' } },
+        { sourceType: 'CCTV', reviewStatus: 'APPROVED' },
+      ],
     };
 
     if (category) query.category = category;
@@ -162,7 +171,8 @@ const getComplaintById = async (req, res, next) => {
     const complaint = await Complaint.findById(req.params.id)
       .populate('citizen', 'name email phone')
       .populate('assignedWorker', 'name email')
-      .populate('assignedBy', 'name email');
+      .populate('assignedBy', 'name email')
+      .populate('cctvDetection', 'cameraSource category confidence timestampSeconds snapshotPath incidentGroup reviewStatus');
 
     if (!complaint) {
       return res.status(404).json({ success: false, error: 'Complaint not found' });
@@ -356,7 +366,14 @@ const claimComplaint = async (req, res, next) => {
 
     // Atomic claim via findOneAndUpdate
     const updatedComplaint = await Complaint.findOneAndUpdate(
-      { _id: req.params.id, assignedWorker: null },
+      {
+        _id: req.params.id,
+        assignedWorker: null,
+        $or: [
+          { sourceType: { $ne: 'CCTV' } },
+          { sourceType: 'CCTV', reviewStatus: 'APPROVED' },
+        ],
+      },
       {
         $set: {
           assignedWorker: req.user.id,

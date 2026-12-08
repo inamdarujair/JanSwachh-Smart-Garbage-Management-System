@@ -10,6 +10,7 @@ const routeRouter = require('./routeRoutes');
 const adminRouter = require('./adminRoutes');
 const stubRouter = require('./stubRouter');
 const chatbotRouter = require('./chatbotRoutes');
+const cctvRouter = require('./cctvRoutes');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const User = require('../models/User');
@@ -43,24 +44,27 @@ router.get('/api/users/profile', protect, async (req, res, next) => {
       const GVP = require('../models/GVP');
       const Complaint = require('../models/Complaint');
       const assignedGvpCount = await GVP.countDocuments({ assignedWorker: user._id });
+      const activeGvpCount = await GVP.countDocuments({ assignedWorker: user._id, status: { $ne: 'resolved' } });
       const assignedComplaintCount = await Complaint.countDocuments({ assignedWorker: user._id });
       const completedTaskCount = await Complaint.countDocuments({ assignedWorker: user._id, status: 'Resolved' });
       const inProgressTaskCount = await Complaint.countDocuments({ assignedWorker: user._id, status: 'In Progress' });
       const pendingTaskCount = await Complaint.countDocuments({ assignedWorker: user._id, status: { $nin: ['Resolved', 'In Progress'] } });
       const totalTasks = assignedGvpCount + assignedComplaintCount;
       const completionRate = totalTasks > 0 ? Math.round((completedTaskCount / totalTasks) * 100) : 100;
-      const activeTasks = pendingTaskCount + inProgressTaskCount;
+      const activeTasks = pendingTaskCount + inProgressTaskCount + activeGvpCount;
       let workload = 'LOW';
-      if (activeTasks > 7) workload = 'HIGH';
+      if (activeTasks >= 8) workload = 'HIGH';
       else if (activeTasks >= 4) workload = 'MEDIUM';
 
       user.experience = user.experience || 0;
       user.dutyStatus = user.dutyStatus || 'ON_DUTY';
       user.assignedGvpCount = assignedGvpCount;
+      user.activeGvpCount = activeGvpCount;
       user.assignedComplaintCount = assignedComplaintCount;
       user.completedTaskCount = completedTaskCount;
       user.inProgressTaskCount = inProgressTaskCount;
       user.pendingTaskCount = pendingTaskCount;
+      user.activeTasks = activeTasks;
       user.completionRate = completionRate;
       user.workload = workload;
     }
@@ -84,15 +88,16 @@ router.get('/api/users', protect, authorize('admin'), async (req, res, next) => 
     const usersWithCounts = await Promise.all(users.map(async (u) => {
       if (u.role === 'worker') {
         const assignedGvpCount = await GVP.countDocuments({ assignedWorker: u._id });
+        const activeGvpCount = await GVP.countDocuments({ assignedWorker: u._id, status: { $ne: 'resolved' } });
         const assignedComplaintCount = await Complaint.countDocuments({ assignedWorker: u._id });
         const completedTaskCount = await Complaint.countDocuments({ assignedWorker: u._id, status: 'Resolved' });
         const inProgressTaskCount = await Complaint.countDocuments({ assignedWorker: u._id, status: 'In Progress' });
         const pendingTaskCount = await Complaint.countDocuments({ assignedWorker: u._id, status: { $nin: ['Resolved', 'In Progress'] } });
         const totalTasks = assignedGvpCount + assignedComplaintCount;
         const completionRate = totalTasks > 0 ? Math.round((completedTaskCount / totalTasks) * 100) : 100;
-        const activeTasks = pendingTaskCount + inProgressTaskCount;
+        const activeTasks = pendingTaskCount + inProgressTaskCount + activeGvpCount;
         let workload = 'LOW';
-        if (activeTasks > 7) workload = 'HIGH';
+        if (activeTasks >= 8) workload = 'HIGH';
         else if (activeTasks >= 4) workload = 'MEDIUM';
 
         return {
@@ -100,10 +105,12 @@ router.get('/api/users', protect, authorize('admin'), async (req, res, next) => 
           id: u._id.toString(),
           experience: u.experience || 0,
           assignedGvpCount,
+          activeGvpCount,
           assignedComplaintCount,
           completedTaskCount,
           inProgressTaskCount,
           pendingTaskCount,
+          activeTasks,
           completionRate,
           workload,
         };
@@ -372,7 +379,7 @@ router.use('/api/gvp', gvpRouter);
 router.use('/api/gvps', gvpRouter);
 router.use('/api/assignments', stubRouter('assignments', 'Phase 5'));
 router.use('/api/routes', routeRouter);
-router.use('/api/cctv', stubRouter('cctv', 'Phase 9'));
+router.use('/api/cctv', cctvRouter);
 router.use('/api/weather', stubRouter('weather', 'Phase 7'));
 router.use('/api/notifications', stubRouter('notifications', 'Phase 7'));
 router.use('/api/analytics', stubRouter('analytics', 'Phase 10'));

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../../core/api_client.dart';
 import '../../../shared/components/app_card.dart';
+import '../../../shared/providers/system_config_provider.dart';
 import '../providers/admin_release_provider.dart';
 
 class ReassignWorkerModal extends ConsumerStatefulWidget {
@@ -192,6 +193,8 @@ class _ReassignWorkerModalState extends ConsumerState<ReassignWorkerModal> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final config = ref.watch(systemConfigProvider).value;
+    final maxCapacity = config?.maxActiveTasksPerWorker ?? 10;
 
     return Container(
       constraints: BoxConstraints(
@@ -241,7 +244,7 @@ class _ReassignWorkerModalState extends ConsumerState<ReassignWorkerModal> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Select an active worker with available capacity (< 8 tasks).',
+                      'Select an active worker with available capacity (< $maxCapacity tasks).',
                       style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.7)),
                     ),
                   ],
@@ -279,8 +282,8 @@ class _ReassignWorkerModalState extends ConsumerState<ReassignWorkerModal> {
                   final name = w['name'] ?? 'Worker';
                   final email = w['email'] ?? '';
                   final activeCount = (w['assignedComplaintCount'] ?? 0) + (w['assignedGvpCount'] ?? 0);
-                  final isAtCapacity = activeCount >= 8;
-                  final workload = w['workload'] ?? (activeCount >= 7 ? 'HIGH' : (activeCount >= 4 ? 'MEDIUM' : 'LOW'));
+                  final isAtCapacity = activeCount >= maxCapacity;
+                  final workload = w['workload'] ?? (activeCount >= (maxCapacity * 0.8).round() ? 'HIGH' : (activeCount >= (maxCapacity * 0.4).round() ? 'MEDIUM' : 'LOW'));
 
                   Color workloadColor = AppTheme.success;
                   if (workload == 'HIGH' || isAtCapacity) {
@@ -327,7 +330,7 @@ class _ReassignWorkerModalState extends ConsumerState<ReassignWorkerModal> {
                                       border: Border.all(color: workloadColor.withValues(alpha: 0.3)),
                                     ),
                                     child: Text(
-                                      isAtCapacity ? 'At Capacity' : '$activeCount / 8 Active',
+                                      isAtCapacity ? 'At Capacity' : '$activeCount / $maxCapacity Active',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,

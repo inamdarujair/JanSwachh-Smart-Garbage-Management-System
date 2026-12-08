@@ -30,6 +30,7 @@ const createApp = () => {
 
   // Static files for local uploads fallback
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+  app.use('/storage/cctv_snapshots', express.static(path.join(__dirname, '../storage/cctv_snapshots')));
 
   // Routes
   app.use('/', routes);

@@ -9,6 +9,7 @@ class UserModel {
   final String dutyStatus; // 'ON_DUTY' or 'OFF_DUTY'
   final int experience;
   final int assignedGvpCount;
+  final int activeGvpCount;
   final int assignedComplaintCount;
   final int completedTaskCount;
   final int inProgressTaskCount;
@@ -29,6 +30,7 @@ class UserModel {
     this.dutyStatus = 'ON_DUTY',
     this.experience = 0,
     this.assignedGvpCount = 0,
+    this.activeGvpCount = 0,
     this.assignedComplaintCount = 0,
     this.completedTaskCount = 0,
     this.inProgressTaskCount = 0,
@@ -39,6 +41,7 @@ class UserModel {
   });
 
   bool get isOnDuty => dutyStatus == 'ON_DUTY';
+  int get activeTasksCount => (pendingTaskCount + inProgressTaskCount) + activeGvpCount;
 
   static String _parseId(Map<String, dynamic> json) {
     final raw = json['id'] ?? json['_id'];
@@ -67,6 +70,7 @@ class UserModel {
       dutyStatus: (json['dutyStatus'] as String?)?.toUpperCase() ?? 'ON_DUTY',
       experience: (json['experience'] as num?)?.toInt() ?? 0,
       assignedGvpCount: (json['assignedGvpCount'] as num?)?.toInt() ?? 0,
+      activeGvpCount: (json['activeGvpCount'] as num?)?.toInt() ?? 0,
       assignedComplaintCount: (json['assignedComplaintCount'] as num?)?.toInt() ?? 0,
       completedTaskCount: (json['completedTaskCount'] as num?)?.toInt() ?? 0,
       inProgressTaskCount: (json['inProgressTaskCount'] as num?)?.toInt() ?? 0,
@@ -90,6 +94,7 @@ class UserModel {
     String? dutyStatus,
     int? experience,
     int? assignedGvpCount,
+    int? activeGvpCount,
     int? assignedComplaintCount,
     int? completedTaskCount,
     int? inProgressTaskCount,
@@ -109,6 +114,7 @@ class UserModel {
       dutyStatus: dutyStatus ?? this.dutyStatus,
       experience: experience ?? this.experience,
       assignedGvpCount: assignedGvpCount ?? this.assignedGvpCount,
+      activeGvpCount: activeGvpCount ?? this.activeGvpCount,
       assignedComplaintCount: assignedComplaintCount ?? this.assignedComplaintCount,
       completedTaskCount: completedTaskCount ?? this.completedTaskCount,
       inProgressTaskCount: inProgressTaskCount ?? this.inProgressTaskCount,
@@ -130,6 +136,7 @@ class UserModel {
         'dutyStatus': dutyStatus,
         'experience': experience,
         'assignedGvpCount': assignedGvpCount,
+        'activeGvpCount': activeGvpCount,
         'assignedComplaintCount': assignedComplaintCount,
         'completedTaskCount': completedTaskCount,
         'inProgressTaskCount': inProgressTaskCount,
