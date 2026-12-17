@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'constants.dart';
@@ -16,8 +17,8 @@ final apiClientProvider = Provider<Dio>((ref) {
   final dio = Dio(
     BaseOptions(
       baseUrl: AppConstants.apiBaseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 15),
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 45),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -61,14 +62,16 @@ final apiClientProvider = Provider<Dio>((ref) {
     ),
   );
 
-  // Request logging in debug mode
-  dio.interceptors.add(
-    LogInterceptor(
-      requestBody: true,
-      responseBody: true,
-      logPrint: (obj) => debugPrint('[API] $obj'),
-    ),
-  );
+  // Request logging in debug builds only (never expose tokens/bodies in release APK)
+  if (kDebugMode) {
+    dio.interceptors.add(
+      LogInterceptor(
+        requestBody: false,
+        responseBody: false,
+        logPrint: (obj) => debugPrint('[API] $obj'),
+      ),
+    );
+  }
 
   return dio;
 });
@@ -84,7 +87,13 @@ Future<bool> _tryRefreshToken(
     if (refreshToken == null) return false;
 
     // Use a separate Dio call to avoid interceptor loops
-    final freshDio = Dio(BaseOptions(baseUrl: AppConstants.apiBaseUrl));
+    final freshDio = Dio(
+      BaseOptions(
+        baseUrl: AppConstants.apiBaseUrl,
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
     final response = await freshDio.post(
       AppConstants.refreshEndpoint,
       data: {'refreshToken': refreshToken},

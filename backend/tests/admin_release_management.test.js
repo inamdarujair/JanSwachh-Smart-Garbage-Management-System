@@ -29,7 +29,7 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     const admin = await User.create({
       name: 'Admin Boss',
       email: 'admin_mgmt@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'admin',
     });
     adminId = admin._id.toString();
@@ -37,7 +37,7 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     const worker1 = await User.create({
       name: 'Worker One',
       email: 'worker1_mgmt@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -46,7 +46,7 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     const worker2 = await User.create({
       name: 'Worker Two',
       email: 'worker2_mgmt@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -55,22 +55,22 @@ describe('Admin Released Assignments Management System (Phase 2)', () => {
     const citizen = await User.create({
       name: 'Citizen Bob',
       email: 'bob_mgmt@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'citizen',
     });
     citizenId = citizen._id.toString();
 
     // Get tokens
-    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'admin_mgmt@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'admin_mgmt@test.com', password: 'password123' });
     adminToken = resAdmin.body.accessToken;
 
-    const resW1 = await request(app).post('/api/auth/login').send({ email: 'worker1_mgmt@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resW1 = await request(app).post('/api/auth/login').send({ email: 'worker1_mgmt@test.com', password: 'password123' });
     worker1Token = resW1.body.accessToken;
 
-    const resW2 = await request(app).post('/api/auth/login').send({ email: 'worker2_mgmt@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resW2 = await request(app).post('/api/auth/login').send({ email: 'worker2_mgmt@test.com', password: 'password123' });
     worker2Token = resW2.body.accessToken;
 
-    const resCit = await request(app).post('/api/auth/login').send({ email: 'bob_mgmt@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resCit = await request(app).post('/api/auth/login').send({ email: 'bob_mgmt@test.com', password: 'password123' });
     citizenToken = resCit.body.accessToken;
 
     // Create complaint and GVP, then release them as Worker 1

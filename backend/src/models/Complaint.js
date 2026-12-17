@@ -120,6 +120,16 @@ const complaintSchema = new mongoose.Schema(
         reviewReason: { type: String, default: null },
       },
     ],
+    aiAnalysis: {
+      wasteIdentified: { type: Boolean, default: null },
+      garbageType: { type: String, default: '' },
+      cleanlinessAssessment: { type: String, default: '' },
+      severity: { type: String, default: '' },
+      suggestedAction: { type: String, default: '' },
+      confidence: { type: Number, default: null },
+      unclear: { type: Boolean, default: false },
+      modelUsed: { type: String, default: '' },
+    },
   },
   {
     timestamps: true,

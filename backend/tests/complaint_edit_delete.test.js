@@ -30,21 +30,21 @@ describe('Complaint Edit & Delete API', () => {
     citizen1 = await User.create({
       name: 'Citizen One',
       email: 'citizen1@example.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'citizen',
     });
 
     citizen2 = await User.create({
       name: 'Citizen Two',
       email: 'citizen2@example.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'citizen',
     });
 
     worker = await User.create({
       name: 'Worker One',
       email: 'worker1@example.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
     });
 

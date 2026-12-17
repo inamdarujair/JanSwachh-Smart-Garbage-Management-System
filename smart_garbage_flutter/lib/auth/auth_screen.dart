@@ -17,13 +17,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   late TabController _tabController;
   bool _isLogin = true;
 
-  // Selected demo role tracker for styling
-  String _selectedRole = 'Admin';
+  // Selected role card tracker for styling
+  String _selectedRole = '';
 
   // Login fields
   final _loginFormKey = GlobalKey<FormState>();
-  final _loginEmail = TextEditingController(text: 'admin@sgms.com');
-  final _loginPassword = TextEditingController(text: 'REDACTED_DEMO_PASSWORD');
+  final _loginEmail = TextEditingController();
+  final _loginPassword = TextEditingController();
   bool _loginObscure = true;
 
   // Register fields
@@ -39,8 +39,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   @override
   void initState() {
     super.initState();
-    _loginEmail.text = 'admin@sgms.com';
-    _loginPassword.text = 'REDACTED_DEMO_PASSWORD';
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (_tabController.indexIsChanging ||
@@ -64,12 +62,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   }
 
   Future<void> _handleLogin() async {
-    final email = _loginEmail.text.trim().isEmpty
-        ? 'admin@sgms.com'
-        : _loginEmail.text.trim();
-    final password = _loginPassword.text.trim().isEmpty
-        ? 'REDACTED_DEMO_PASSWORD'
-        : _loginPassword.text.trim();
+    if (!_loginFormKey.currentState!.validate()) return;
+    final email = _loginEmail.text.trim();
+    final password = _loginPassword.text;
 
     final success = await ref.read(authProvider.notifier).login(
           email: email,
@@ -677,7 +672,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
               ),
               decoration: _inputDecoration(
                 prefixIcon: Icons.mail_outline_rounded,
-                hint: 'admin@sgms.com',
+                hint: 'you@example.com',
               ),
             ),
           ),
@@ -817,7 +812,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'QUICK ACCESS DEMO',
+                  'SUPPORTED ROLES',
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -833,32 +828,40 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
           ),
           const SizedBox(height: 16),
 
-          // Polished Role Selection Cards: [ Admin ] [ Worker ] [ Citizen ]
+          // Role Selection Info Cards: [ Admin ] [ Worker ] [ Citizen ]
           Row(
             children: [
               _buildDemoRoleCard(
                 label: 'Admin',
-                subtitle: 'Security',
+                subtitle: 'Operations',
                 icon: Icons.shield_rounded,
                 accentColor: AppTheme.primary,
                 isSelected: _selectedRole == 'Admin',
                 onTap: () {
-                  _loginEmail.text = 'admin@sgms.com';
-                  _loginPassword.text = 'REDACTED_DEMO_PASSWORD';
                   setState(() => _selectedRole = 'Admin');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Sign in with your administrator email and password.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
                 },
               ),
               const SizedBox(width: 10),
               _buildDemoRoleCard(
                 label: 'Worker',
-                subtitle: 'Operations',
+                subtitle: 'Field Crew',
                 icon: Icons.engineering_rounded,
                 accentColor: const Color(0xFF0284C7),
                 isSelected: _selectedRole == 'Worker',
                 onTap: () {
-                  _loginEmail.text = 'aamir.worker@sgms.com';
-                  _loginPassword.text = 'REDACTED_DEMO_PASSWORD';
                   setState(() => _selectedRole = 'Worker');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Sign in with your assigned worker email and password.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
                 },
               ),
               const SizedBox(width: 10),
@@ -869,9 +872,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
                 accentColor: const Color(0xFF059669),
                 isSelected: _selectedRole == 'Citizen',
                 onTap: () {
-                  _loginEmail.text = 'ujair@sgms.com';
-                  _loginPassword.text = 'REDACTED_TEST_PASSWORD';
                   setState(() => _selectedRole = 'Citizen');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Sign in or switch to Register to create a citizen account.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
                 },
               ),
             ],

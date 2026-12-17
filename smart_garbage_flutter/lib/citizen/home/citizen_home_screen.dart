@@ -11,6 +11,8 @@ import '../complaints/my_complaints_screen.dart';
 import '../complaints/complaint_details_screen.dart';
 import '../map/citizen_map_screen.dart';
 import '../profile/citizen_profile_screen.dart';
+import '../chatbot/chatbot_screen.dart';
+import '../quiz/quiz_screen.dart';
 
 class CitizenHomeScreen extends ConsumerWidget {
   const CitizenHomeScreen({super.key});
@@ -229,8 +231,29 @@ class CitizenHomeScreen extends ConsumerWidget {
                           color: AppTheme.surface,
                           iconColor: const Color(0xFF8B5CF6), // Subtle Purple for AI
                           textColor: AppTheme.onBackground,
-                          badge: 'BETA',
-                          onTap: () {},
+                          badge: 'GEMINI',
+                          onTap: () {
+                            Navigator.push(context, MaterialPageRoute(builder: (context) => const ChatbotScreen()));
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildActionCard(
+                          context,
+                          title: 'AI Eco\nQuiz',
+                          icon: Icons.quiz_rounded,
+                          color: AppTheme.surface,
+                          iconColor: AppTheme.primary,
+                          textColor: AppTheme.onBackground,
+                          badge: 'NEW',
+                          onTap: () {
+                            Navigator.push(context, MaterialPageRoute(builder: (context) => const QuizScreen()));
+                          },
                         ),
                       ),
                     ],

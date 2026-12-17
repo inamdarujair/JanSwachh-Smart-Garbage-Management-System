@@ -15,6 +15,7 @@ import '../../shared/components/app_card.dart';
 import '../../shared/components/app_text_field.dart';
 import '../../shared/components/buttons.dart';
 import '../../shared/components/section_header.dart';
+import '../../shared/api/complaint_api.dart';
 import '../../shared/providers/complaint_provider.dart';
 
 class LocationSearchResult {
@@ -51,6 +52,9 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
 
   bool _isLoading = false;
   bool _isGettingLocation = false;
+  bool _isAnalyzingImage = false;
+  GarbageAnalysisResult? _aiAnalysis;
+  String? _aiAnalysisError;
 
   final List<String> _categories = [
     'General Waste',
@@ -94,7 +98,43 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
     if (pickedFile != null) {
       setState(() {
         _imageFile = File(pickedFile.path);
+        _aiAnalysis = null;
+        _aiAnalysisError = null;
       });
+    }
+  }
+
+  Future<void> _analyzeGarbageImage() async {
+    if (_imageFile == null) return;
+    setState(() {
+      _isAnalyzingImage = true;
+      _aiAnalysisError = null;
+    });
+
+    try {
+      final result = await ref.read(complaintListProvider.notifier).analyzeGarbageImage(
+            imagePath: _imageFile!.path,
+            description: _descriptionController.text.trim(),
+          );
+      if (!mounted) return;
+      setState(() {
+        _aiAnalysis = result;
+        if (!result.unclear && _categories.contains(result.category)) {
+          _selectedCategory = result.category;
+        }
+        if (_descriptionController.text.trim().isEmpty && !result.unclear && result.garbageType.isNotEmpty) {
+          _descriptionController.text = '${result.garbageType}. ${result.cleanlinessAssessment}'.trim();
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _aiAnalysisError = e.toString().replaceAll('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isAnalyzingImage = false);
+      }
     }
   }
 
@@ -457,6 +497,7 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
         longitude: _longitude!,
         address: _selectedAddress ?? 'Thane, Maharashtra',
         imagePath: _imageFile!.path,
+        aiAnalysis: _aiAnalysis?.toJson(),
       );
 
       if (mounted) {
@@ -553,6 +594,76 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
                         ),
                 ),
               ),
+              if (_imageFile != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _isAnalyzingImage ? null : _analyzeGarbageImage,
+                  icon: _isAnalyzingImage
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: Text(_isAnalyzingImage ? 'Analyzing Garbage with Gemini AI...' : 'Analyze Photo with Gemini AI'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primary,
+                    side: const BorderSide(color: AppTheme.primary),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+                if (_aiAnalysisError != null) ...[
+                  const SizedBox(height: 10),
+                  AppCard(
+                    padding: const EdgeInsets.all(12),
+                    color: AppTheme.error.withValues(alpha: 0.08),
+                    child: Text(
+                      _aiAnalysisError!,
+                      style: const TextStyle(color: AppTheme.error, fontSize: 12),
+                    ),
+                  ),
+                ],
+                if (_aiAnalysis != null) ...[
+                  const SizedBox(height: 10),
+                  AppCard(
+                    padding: const EdgeInsets.all(14),
+                    color: (_aiAnalysis!.unclear ? AppTheme.warning : AppTheme.primary).withValues(alpha: 0.07),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _aiAnalysis!.unclear ? Icons.help_outline_rounded : Icons.psychology_rounded,
+                              color: _aiAnalysis!.unclear ? AppTheme.warning : AppTheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _aiAnalysis!.unclear ? 'Image Unclear — Please Review' : 'AI Garbage Analysis',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: _aiAnalysis!.unclear ? AppTheme.warning : AppTheme.primary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${(_aiAnalysis!.confidence * 100).toStringAsFixed(0)}% Conf.',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Type: ${_aiAnalysis!.garbageType}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text('Category: ${_aiAnalysis!.category}  •  Severity: ${_aiAnalysis!.severity}', style: const TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text('Assessment: ${_aiAnalysis!.cleanlinessAssessment}', style: const TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text('Suggested Action: ${_aiAnalysis!.suggestedAction}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
               const SizedBox(height: 32),
 
               const SectionHeader(title: 'Location', subtitle: 'Where is the garbage located?'),
@@ -610,6 +721,76 @@ class _ReportGarbageScreenState extends ConsumerState<ReportGarbageScreen> {
                   ),
                 ),
               ),
+              if (_imageFile != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _isAnalyzingImage ? null : _analyzeGarbageImage,
+                  icon: _isAnalyzingImage
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: Text(_isAnalyzingImage ? 'Analyzing Garbage with Gemini AI...' : 'Analyze Photo with Gemini AI'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primary,
+                    side: const BorderSide(color: AppTheme.primary),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+                if (_aiAnalysisError != null) ...[
+                  const SizedBox(height: 10),
+                  AppCard(
+                    padding: const EdgeInsets.all(12),
+                    color: AppTheme.error.withValues(alpha: 0.08),
+                    child: Text(
+                      _aiAnalysisError!,
+                      style: const TextStyle(color: AppTheme.error, fontSize: 12),
+                    ),
+                  ),
+                ],
+                if (_aiAnalysis != null) ...[
+                  const SizedBox(height: 10),
+                  AppCard(
+                    padding: const EdgeInsets.all(14),
+                    color: (_aiAnalysis!.unclear ? AppTheme.warning : AppTheme.primary).withValues(alpha: 0.07),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _aiAnalysis!.unclear ? Icons.help_outline_rounded : Icons.psychology_rounded,
+                              color: _aiAnalysis!.unclear ? AppTheme.warning : AppTheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _aiAnalysis!.unclear ? 'Image Unclear — Please Review' : 'AI Garbage Analysis',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: _aiAnalysis!.unclear ? AppTheme.warning : AppTheme.primary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${(_aiAnalysis!.confidence * 100).toStringAsFixed(0)}% Conf.',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Type: ${_aiAnalysis!.garbageType}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text('Category: ${_aiAnalysis!.category}  •  Severity: ${_aiAnalysis!.severity}', style: const TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text('Assessment: ${_aiAnalysis!.cleanlinessAssessment}', style: const TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text('Suggested Action: ${_aiAnalysis!.suggestedAction}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
               const SizedBox(height: 32),
 
               const SectionHeader(title: 'Details', subtitle: 'Provide more information'),

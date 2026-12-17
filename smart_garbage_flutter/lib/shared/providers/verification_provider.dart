@@ -65,4 +65,23 @@ class VerificationNotifier extends StateNotifier<AsyncValue<VerificationModel?>>
       rethrow;
     }
   }
+
+  Future<VerificationModel> manualReview({
+    required String verificationId,
+    required String decision,
+    String? note,
+  }) async {
+    try {
+      final verification = await _api.manualReview(
+        verificationId: verificationId,
+        decision: decision,
+        note: note,
+      );
+      if (mounted) state = AsyncValue.data(verification);
+      _ref.read(complaintListProvider.notifier).fetchComplaints();
+      return verification;
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

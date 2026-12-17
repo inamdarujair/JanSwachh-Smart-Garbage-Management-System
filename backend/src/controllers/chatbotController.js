@@ -1,30 +1,49 @@
-const axios = require('axios');
+const { postToAi, formatAiError } = require('../config/aiClient');
 
-// @desc    Process chatbot message
+// @desc    Process chatbot message with conversation context
 // @route   POST /api/chatbot
-// @access  Public (or Private depending on requirements, assuming public for Phase 8)
-const chatWithMessage = async (req, res, next) => {
+// @access  Public / Authenticated
+const chatWithMessage = async (req, res) => {
   try {
-    const { message, language } = req.body;
+    const { message, language, session_id, history } = req.body;
 
-    if (!message) {
-      return res.status(400).json({ success: false, error: 'Message is required' });
+    if (typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid message.' });
     }
 
-    const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:5001';
+    if (message.trim().length > 1000) {
+      return res.status(400).json({ success: false, error: 'Message cannot exceed 1000 characters.' });
+    }
 
-    const aiResponse = await axios.post(`${AI_SERVICE_URL}/ai/chatbot`, {
-      message,
-      language: language || 'en'
-    });
+    const sanitizedHistory = Array.isArray(history)
+      ? history
+          .filter((item) => item && typeof item.content === 'string' && item.content.trim())
+          .slice(-8)
+          .map((item) => ({
+            role: item.role === 'user' ? 'user' : 'assistant',
+            content: item.content.trim().slice(0, 500),
+          }))
+      : [];
+
+    const aiData = await postToAi(
+      '/ai/chatbot',
+      {
+        message: message.trim(),
+        language: language || 'en',
+        session_id: session_id || null,
+        history: sanitizedHistory,
+      },
+      30000
+    );
 
     res.status(200).json({
       success: true,
-      data: aiResponse.data
+      data: aiData,
     });
   } catch (error) {
-    console.error('AI Chatbot Error:', error.response?.data || error.message);
-    res.status(500).json({ success: false, error: 'AI Chatbot service failed' });
+    const { status, message } = formatAiError(error, 'AI Chatbot service failed');
+    console.error('AI Chatbot Error:', message);
+    res.status(status).json({ success: false, error: message });
   }
 };
 

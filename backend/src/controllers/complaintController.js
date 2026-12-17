@@ -2,6 +2,7 @@ const Complaint = require('../models/Complaint');
 const User = require('../models/User');
 const SystemConfig = require('../models/SystemConfig');
 const GVP = require('../models/GVP');
+const { postToAi, formatAiError } = require('../config/aiClient');
 
 // Helper haversine distance calculation in kilometers
 function getHaversineDistanceKm(lat1, lon1, lat2, lon2) {
@@ -40,6 +41,29 @@ const createComplaint = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Please provide an image' });
     }
 
+    let parsedAiAnalysis;
+    if (req.body.aiAnalysis) {
+      try {
+        const rawAi = typeof req.body.aiAnalysis === 'string'
+          ? JSON.parse(req.body.aiAnalysis)
+          : req.body.aiAnalysis;
+        if (rawAi && typeof rawAi === 'object') {
+          parsedAiAnalysis = {
+            wasteIdentified: rawAi.waste_identified ?? rawAi.wasteIdentified ?? null,
+            garbageType: rawAi.garbage_type || rawAi.garbageType || '',
+            cleanlinessAssessment: rawAi.cleanliness_assessment || rawAi.cleanlinessAssessment || '',
+            severity: rawAi.severity || '',
+            suggestedAction: rawAi.suggested_action || rawAi.suggestedAction || '',
+            confidence: rawAi.confidence ?? null,
+            unclear: Boolean(rawAi.unclear),
+            modelUsed: rawAi.model_used || rawAi.modelUsed || '',
+          };
+        }
+      } catch (_) {
+        // Ignore malformed optional AI metadata so complaint creation never fails
+      }
+    }
+
     const complaint = await Complaint.create({
       citizen: req.user.id,
       category,
@@ -50,6 +74,7 @@ const createComplaint = async (req, res, next) => {
         coordinates: [parseFloat(longitude), parseFloat(latitude)],
       },
       imageUrl,
+      ...(parsedAiAnalysis ? { aiAnalysis: parsedAiAnalysis } : {}),
     });
 
     res.status(201).json({
@@ -1027,8 +1052,47 @@ const releaseComplaint = async (req, res, next) => {
   }
 };
 
+// @desc    Analyze uploaded garbage image via Gemini AI
+// @route   POST /api/complaints/analyze
+// @access  Private
+const analyzeComplaintImage = async (req, res) => {
+  try {
+    const { imageUrl, description, categoryHint } = req.body || {};
+
+    if (!req.file && !imageUrl && !description) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide an image or description for garbage analysis.',
+      });
+    }
+
+    const payload = {
+      description: description ? String(description).trim() : undefined,
+      category_hint: categoryHint ? String(categoryHint).trim() : undefined,
+    };
+
+    if (req.file && req.file.buffer) {
+      payload.image_base64 = req.file.buffer.toString('base64');
+    } else if (imageUrl) {
+      payload.image_url = String(imageUrl).trim();
+    }
+
+    const aiData = await postToAi('/ai/analyze-garbage', payload, 45000);
+
+    res.status(200).json({
+      success: true,
+      data: aiData,
+    });
+  } catch (error) {
+    const { status, message } = formatAiError(error, 'Garbage image analysis failed');
+    console.error('AI Garbage Analysis Error:', message);
+    res.status(status).json({ success: false, error: message });
+  }
+};
+
 module.exports = {
   createComplaint,
+  analyzeComplaintImage,
   getComplaints,
   getAvailableComplaints,
   getComplaintById,

@@ -10,7 +10,9 @@ const routeRouter = require('./routeRoutes');
 const adminRouter = require('./adminRoutes');
 const stubRouter = require('./stubRouter');
 const chatbotRouter = require('./chatbotRoutes');
+const quizRouter = require('./quizRoutes');
 const cctvRouter = require('./cctvRoutes');
+const { getAiServiceUrl } = require('../config/aiClient');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const User = require('../models/User');
@@ -241,7 +243,7 @@ router.get('/api/admin/system-health', protect, authorize('admin'), async (req, 
 
     let aiStatus = 'Offline';
     let aiDetails = 'FastAPI Service unreachable';
-    const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000';
+    const AI_SERVICE_URL = getAiServiceUrl();
     try {
       const aiRes = await axios.get(`${AI_SERVICE_URL}/health`, { timeout: 2500 });
       if (aiRes.status === 200) {
@@ -252,7 +254,7 @@ router.get('/api/admin/system-health', protect, authorize('admin'), async (req, 
       aiDetails = 'AI service offline';
     }
 
-    const geminiConfigured = Boolean(process.env.GEMINI_API_KEY || (process.env.AI_SERVICE_URL && aiStatus === 'Online'));
+    const geminiConfigured = Boolean(process.env.GEMINI_API_KEY || aiStatus === 'Online');
     const geminiStatus = geminiConfigured ? 'Online' : 'Degraded';
     const cloudinaryStatus = process.env.CLOUDINARY_CLOUD_NAME ? 'Online (Cloudinary)' : 'Online (Local Storage)';
 
@@ -384,6 +386,7 @@ router.use('/api/weather', stubRouter('weather', 'Phase 7'));
 router.use('/api/notifications', stubRouter('notifications', 'Phase 7'));
 router.use('/api/analytics', stubRouter('analytics', 'Phase 10'));
 router.use('/api/chatbot', chatbotRouter);
+router.use('/api/quiz', quizRouter);
 
 // 404 handler
 router.use('*', (req, res) => {

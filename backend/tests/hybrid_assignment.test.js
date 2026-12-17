@@ -31,7 +31,7 @@ describe('Hybrid Task Assignment & Worker Isolation System', () => {
     const admin = await User.create({
       name: 'Admin Officer',
       email: 'officer_hybrid@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'admin',
     });
     adminId = admin._id.toString();
@@ -40,7 +40,7 @@ describe('Hybrid Task Assignment & Worker Isolation System', () => {
     const worker1 = await User.create({
       name: 'Rahul Sharma',
       email: 'rahul_hybrid@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -50,7 +50,7 @@ describe('Hybrid Task Assignment & Worker Isolation System', () => {
     const worker2 = await User.create({
       name: 'Aamir Khan',
       email: 'aamir_hybrid@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -60,22 +60,22 @@ describe('Hybrid Task Assignment & Worker Isolation System', () => {
     const citizen = await User.create({
       name: 'Citizen Jane',
       email: 'jane_hybrid@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'citizen',
     });
     citizenId = citizen._id.toString();
 
     // Login users to get tokens
-    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'officer_hybrid@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'officer_hybrid@test.com', password: 'password123' });
     adminToken = resAdmin.body.accessToken;
 
-    const resW1 = await request(app).post('/api/auth/login').send({ email: 'rahul_hybrid@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resW1 = await request(app).post('/api/auth/login').send({ email: 'rahul_hybrid@test.com', password: 'password123' });
     worker1Token = resW1.body.accessToken;
 
-    const resW2 = await request(app).post('/api/auth/login').send({ email: 'aamir_hybrid@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resW2 = await request(app).post('/api/auth/login').send({ email: 'aamir_hybrid@test.com', password: 'password123' });
     worker2Token = resW2.body.accessToken;
 
-    const resCit = await request(app).post('/api/auth/login').send({ email: 'jane_hybrid@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resCit = await request(app).post('/api/auth/login').send({ email: 'jane_hybrid@test.com', password: 'password123' });
     citizenToken = resCit.body.accessToken;
   }, 30000);
 
@@ -264,7 +264,7 @@ describe('Hybrid Task Assignment & Worker Isolation System', () => {
     const capWorker = await User.create({
       name: 'Capacity Test Worker',
       email: 'cap_worker@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });

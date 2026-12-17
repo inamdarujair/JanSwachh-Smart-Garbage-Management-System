@@ -1,12 +1,92 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/complaint_model.dart';
 import '../../core/api_client.dart';
 
+class GarbageAnalysisResult {
+  final bool wasteIdentified;
+  final String garbageType;
+  final String category;
+  final String cleanlinessAssessment;
+  final String severity;
+  final String suggestedAction;
+  final double confidence;
+  final bool unclear;
+  final String modelUsed;
+
+  GarbageAnalysisResult({
+    required this.wasteIdentified,
+    required this.garbageType,
+    required this.category,
+    required this.cleanlinessAssessment,
+    required this.severity,
+    required this.suggestedAction,
+    required this.confidence,
+    required this.unclear,
+    this.modelUsed = '',
+  });
+
+  factory GarbageAnalysisResult.fromJson(Map<String, dynamic> json) {
+    return GarbageAnalysisResult(
+      wasteIdentified: json['waste_identified'] == true,
+      garbageType: json['garbage_type']?.toString() ?? 'Mixed Waste',
+      category: json['category']?.toString() ?? 'General Waste',
+      cleanlinessAssessment: json['cleanliness_assessment']?.toString() ?? '',
+      severity: json['severity']?.toString() ?? 'Medium',
+      suggestedAction: json['suggested_action']?.toString() ?? '',
+      confidence: ((json['confidence'] ?? 0.0) as num).toDouble(),
+      unclear: json['unclear'] == true,
+      modelUsed: json['model_used']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'waste_identified': wasteIdentified,
+        'garbage_type': garbageType,
+        'category': category,
+        'cleanliness_assessment': cleanlinessAssessment,
+        'severity': severity,
+        'suggested_action': suggestedAction,
+        'confidence': confidence,
+        'unclear': unclear,
+        'model_used': modelUsed,
+      };
+}
+
 class ComplaintApi {
   final Dio _dio;
 
   ComplaintApi(this._dio);
+
+  Future<GarbageAnalysisResult> analyzeGarbageImage({
+    required String imagePath,
+    String? description,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'image': await MultipartFile.fromFile(imagePath, filename: 'garbage_photo.jpg'),
+        if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      });
+      final response = await _dio.post(
+        '/api/complaints/analyze',
+        data: formData,
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
+      );
+      return GarbageAnalysisResult.fromJson(
+        Map<String, dynamic>.from(response.data['data'] as Map),
+      );
+    } on DioException catch (e) {
+      final statusCode = e.response?.statusCode ?? 0;
+      if (statusCode == 404 || statusCode == 502 || statusCode == 503) {
+        throw Exception(
+          'AI garbage analysis is currently unavailable (AI service not deployed). Please choose a category manually and submit your complaint.',
+        );
+      }
+      final serverErr = e.response?.data is Map ? e.response?.data['error']?.toString() : null;
+      throw Exception(serverErr ?? 'Failed to analyze garbage image');
+    }
+  }
 
   // Create complaint (Citizen)
   Future<ComplaintModel> createComplaint({
@@ -16,6 +96,7 @@ class ComplaintApi {
     required double longitude,
     String? address,
     required String imagePath,
+    Map<String, dynamic>? aiAnalysis,
   }) async {
     try {
       final formDataMap = <String, dynamic>{
@@ -28,9 +109,16 @@ class ComplaintApi {
       if (address != null && address.isNotEmpty) {
         formDataMap['address'] = address;
       }
+      if (aiAnalysis != null) {
+        formDataMap['aiAnalysis'] = jsonEncode(aiAnalysis);
+      }
       final formData = FormData.fromMap(formDataMap);
 
-      final response = await _dio.post('/api/complaints', data: formData);
+      final response = await _dio.post(
+        '/api/complaints',
+        data: formData,
+        options: Options(receiveTimeout: const Duration(seconds: 45)),
+      );
       return ComplaintModel.fromJson(response.data['data']);
     } on DioException catch (e) {
       throw Exception(e.response?.data['error'] ?? 'Failed to submit complaint');

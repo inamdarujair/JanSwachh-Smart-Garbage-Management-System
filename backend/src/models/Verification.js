@@ -30,6 +30,52 @@ const verificationSchema = new mongoose.Schema(
       enum: ['pass', 'fail', 'pending'],
       default: 'pending',
     },
+    status: {
+      type: String,
+      enum: ['pending', 'verified', 'needs_review', 'rejected', 'uncertain'],
+      default: 'pending',
+    },
+    estimatedReductionPercentage: {
+      type: Number,
+      default: null,
+    },
+    imagesComparable: {
+      type: Boolean,
+      default: true,
+    },
+    beforeAnalysis: {
+      type: String,
+      default: '',
+    },
+    afterAnalysis: {
+      type: String,
+      default: '',
+    },
+    explanation: {
+      type: String,
+      default: '',
+    },
+    needsManualReview: {
+      type: Boolean,
+      default: false,
+    },
+    modelUsed: {
+      type: String,
+      default: '',
+    },
+    manualReviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    manualReviewedAt: {
+      type: Date,
+      default: null,
+    },
+    manualReviewNote: {
+      type: String,
+      default: '',
+    },
     confidence: {
       type: Number,
       default: 0.0,

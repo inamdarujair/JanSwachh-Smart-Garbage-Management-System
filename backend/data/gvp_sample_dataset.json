@@ -1,0 +1,67 @@
+[
+  {
+    "sampleId": "SAMPLE-GVP-01",
+    "prabhagSamitiName": "Sample Zone North",
+    "wardNumber": "W-01",
+    "address": "Sample Market Junction, North Sector",
+    "latitude": 19.2122,
+    "longitude": 72.9796,
+    "typeOfArea": "Commercial Area",
+    "gvpAgeMonths": 12,
+    "typeOfWasteCollected": "Mixed Dry & Packaging Waste",
+    "workStatus": "Active",
+    "isSanitizedSample": true
+  },
+  {
+    "sampleId": "SAMPLE-GVP-02",
+    "prabhagSamitiName": "Sample Zone Central",
+    "wardNumber": "W-02",
+    "address": "Sample Station Plaza East, Central Sector",
+    "latitude": 19.2107,
+    "longitude": 72.9828,
+    "typeOfArea": "Public Transit Area",
+    "gvpAgeMonths": 18,
+    "typeOfWasteCollected": "Mixed Municipal Waste",
+    "workStatus": "Active",
+    "isSanitizedSample": true
+  },
+  {
+    "sampleId": "SAMPLE-GVP-03",
+    "prabhagSamitiName": "Sample Zone West",
+    "wardNumber": "W-03",
+    "address": "Sample Civic Park Corner, West Sector",
+    "latitude": 19.2028,
+    "longitude": 72.9696,
+    "typeOfArea": "Residential Area",
+    "gvpAgeMonths": 6,
+    "typeOfWasteCollected": "Organic & Garden Waste",
+    "workStatus": "Active",
+    "isSanitizedSample": true
+  },
+  {
+    "sampleId": "SAMPLE-GVP-04",
+    "prabhagSamitiName": "Sample Zone South",
+    "wardNumber": "W-04",
+    "address": "Sample Industrial Link Road, South Sector",
+    "latitude": 19.1954,
+    "longitude": 72.9512,
+    "typeOfArea": "Commercial Area",
+    "gvpAgeMonths": 24,
+    "typeOfWasteCollected": "Recyclables & Mixed Waste",
+    "workStatus": "Active",
+    "isSanitizedSample": true
+  },
+  {
+    "sampleId": "SAMPLE-GVP-05",
+    "prabhagSamitiName": "Sample Zone East",
+    "wardNumber": "W-05",
+    "address": "Sample Community School Gate, East Sector",
+    "latitude": 19.2070,
+    "longitude": 73.0060,
+    "typeOfArea": "Public Area",
+    "gvpAgeMonths": 9,
+    "typeOfWasteCollected": "Mixed Waste",
+    "workStatus": "Active",
+    "isSanitizedSample": true
+  }
+]

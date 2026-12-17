@@ -84,21 +84,10 @@ class AuthService {
     required String password,
   }) async {
     try {
-      print('=== FLUTTER LOGIN DEBUG ===');
-      print('URL: ${AppConstants.apiBaseUrl}${AppConstants.loginEndpoint}');
-      print('Email: "$email"');
-      print('Password: "$password"');
-      print('===========================');
-
       final response = await _dio.post(
         AppConstants.loginEndpoint,
         data: {'email': email, 'password': password},
       );
-
-      print('=== FLUTTER LOGIN RESPONSE ===');
-      print('Status: ${response.statusCode}');
-      print('Data: ${response.data}');
-      print('==============================');
 
       final data = response.data;
       if (data['success'] == true) {
@@ -125,11 +114,6 @@ class AuthService {
         message: data['error'] ?? 'Login failed',
       );
     } on DioException catch (e) {
-      print('=== FLUTTER LOGIN DIO ERROR ===');
-      print('Status Code: ${e.response?.statusCode}');
-      print('Error Data: ${e.response?.data}');
-      print('Message: ${e.message}');
-      print('===============================');
       return AuthResult(
         success: false,
         message: _extractError(e),
@@ -259,7 +243,7 @@ class AuthService {
       return 'Connection timed out. Check your network.';
     }
     if (e.type == DioExceptionType.connectionError) {
-      return 'Cannot connect to server. Is the backend running?';
+      return 'Unable to connect to the JANSwachh server. Please check your internet connection.';
     }
     return e.message ?? 'An unexpected error occurred';
   }
@@ -270,8 +254,8 @@ final authServiceProvider = Provider<AuthService>((ref) {
   final dio = Dio(
     BaseOptions(
       baseUrl: AppConstants.apiBaseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 15),
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 45),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',

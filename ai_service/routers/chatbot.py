@@ -1,69 +1,95 @@
+"""
+POST /ai/chatbot — Intelligent JANSwachh Conversational Assistant.
+"""
+from typing import List, Optional
+
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from typing import Optional
-import os
-import asyncio
-import google.generativeai as genai
+from pydantic import BaseModel, Field
+
+from gemini_client import GeminiServiceError, generate_content
 
 router = APIRouter()
+
+MAX_MESSAGE_LENGTH = 1000
+MAX_HISTORY_TURNS = 8
+
+CHATBOT_SYSTEM_INSTRUCTION = """You are the official JANSwachh Smart Garbage Management System AI Assistant.
+Your domain covers:
+- Reporting garbage complaints in the JANSwachh app (photo, GPS/map location, category, description).
+- Tracking complaint lifecycle (Submitted -> Assigned -> In Progress -> Cleaning -> Resolved) and worker verification.
+- Waste segregation (Wet/Organic, Dry/Recyclables, Hazardous, E-Waste), safe disposal, and community cleanliness best practices.
+- Garbage Vulnerable Points (GVPs) and civic sanitation initiatives.
+
+Guidelines:
+- Give clear, accurate, actionable, and concise answers (usually 2-5 sentences or brief bullet points).
+- Use the recent conversation history for context.
+- If a question is unrelated to waste management, civic cleanliness, or JANSwachh, politely explain what you can help with and guide the user back.
+- Never fabricate complaint statuses or user-specific database records; tell the user where to check in the app (e.g., Track tab).
+"""
+
+
+class ChatTurn(BaseModel):
+    role: str  # "user" or "assistant"
+    content: str
+
 
 class ChatbotRequest(BaseModel):
     message: str
     language: Optional[str] = "en"
     session_id: Optional[str] = None
+    history: List[ChatTurn] = Field(default_factory=list)
+
 
 class ChatbotResponse(BaseModel):
     success: bool
     reply: str
     detected_language: str
+    model_used: str
     note: str
 
-MODEL_CANDIDATES = [
-    'gemini-flash-latest',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-2.5-flash',
-    'gemini-pro-latest',
-]
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
-
-def _generate_chatbot_response(prompt: str):
-    last_error = None
-    for model_name in MODEL_CANDIDATES:
-        try:
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt)
-            if response and response.text:
-                return response.text
-        except Exception as e:
-            last_error = e
-    raise Exception(f"All Gemini models failed. Last error: {str(last_error)}")
 
 @router.post("/chatbot", response_model=ChatbotResponse)
 async def chatbot_message(payload: ChatbotRequest):
-    if not GEMINI_API_KEY:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing in ai_service/.env")
-    
-    try:
-        system_prompt = '''
-        You are the Smart Garbage Management System (SGMS) AI Assistant. 
-        Your goal is to help citizens report garbage, check complaint status, and learn about smart city initiatives.
-        Keep your responses concise, helpful, and friendly.
-        '''
-        
-        full_prompt = f"{system_prompt}\n\nUser: {payload.message}\nAI:"
-        
-        reply_text = await asyncio.to_thread(_generate_chatbot_response, full_prompt)
-        
-        return ChatbotResponse(
-            success=True,
-            reply=reply_text.strip(),
-            detected_language=payload.language or "en",
-            note="Verified with AI."
+    user_message = (payload.message or "").strip()
+    if not user_message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    if len(user_message) > MAX_MESSAGE_LENGTH:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Message is too long (maximum {MAX_MESSAGE_LENGTH} characters).",
         )
-    except Exception as e:
-        print(f"Error in AI Chatbot: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"AI Chatbot failed: {str(e)}")
+
+    lang = (payload.language or "en").strip() or "en"
+    recent_history = payload.history[-MAX_HISTORY_TURNS:] if payload.history else []
+
+    history_lines = []
+    for turn in recent_history:
+        content = (turn.content or "").strip()
+        if not content:
+            continue
+        speaker = "User" if turn.role.lower() == "user" else "Assistant"
+        history_lines.append(f"{speaker}: {content[:500]}")
+
+    context_block = "\n".join(history_lines)
+    if context_block:
+        prompt = f"Conversation history:\n{context_block}\n\nUser ({lang}): {user_message}\nAssistant:"
+    else:
+        prompt = f"User ({lang}): {user_message}\nAssistant:"
+
+    try:
+        reply_text, used_model = await generate_content(
+            prompt,
+            system_instruction=CHATBOT_SYSTEM_INSTRUCTION,
+            temperature=0.4,
+            max_output_tokens=600,
+        )
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    return ChatbotResponse(
+        success=True,
+        reply=reply_text.strip(),
+        detected_language=lang,
+        model_used=used_model,
+        note="Generated by Gemini AI",
+    )

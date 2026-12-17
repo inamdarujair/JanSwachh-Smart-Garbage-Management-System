@@ -1,11 +1,17 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 
 class ChatMessage {
   final String text;
   final bool isUser;
+  final bool isError;
 
-  ChatMessage({required this.text, required this.isUser});
+  ChatMessage({
+    required this.text,
+    required this.isUser,
+    this.isError = false,
+  });
 }
 
 class ChatbotState {
@@ -36,19 +42,30 @@ class ChatbotState {
 class ChatbotNotifier extends StateNotifier<ChatbotState> {
   final Ref ref;
 
-  ChatbotNotifier(this.ref)
-      : super(ChatbotState(messages: [
-          ChatMessage(
-            text: 'Hello! I am your AI Smart City Assistant. How can I help you with garbage management today?',
-            isUser: false,
-          )
-        ]));
+  static final ChatMessage _welcomeMessage = ChatMessage(
+    text: 'Hello! I am your JANSwachh AI Assistant. Ask me about waste segregation, reporting garbage, tracking complaints, or cleanliness initiatives!',
+    isUser: false,
+  );
+
+  ChatbotNotifier(this.ref) : super(ChatbotState(messages: [_welcomeMessage]));
+
+  void clearChat() {
+    state = ChatbotState(messages: [_welcomeMessage]);
+  }
 
   Future<void> sendMessage(String text) async {
-    if (text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
 
-    // Add user message and set loading
-    final userMsg = ChatMessage(text: text, isUser: true);
+    // Build recent conversation history excluding welcome/error messages
+    final historyPayload = state.messages
+        .where((m) => !m.isError && m.text != _welcomeMessage.text)
+        .toList();
+    final recentHistory = historyPayload.length > 8
+        ? historyPayload.sublist(historyPayload.length - 8)
+        : historyPayload;
+
+    final userMsg = ChatMessage(text: trimmed, isUser: true);
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       isLoading: true,
@@ -57,40 +74,63 @@ class ChatbotNotifier extends StateNotifier<ChatbotState> {
 
     try {
       final dio = ref.read(apiClientProvider);
-      
-      // Call Node backend which forwards to FastAPI AI service
+
       final response = await dio.post(
-        '/chatbot',
+        '/api/chatbot',
         data: {
-          'message': text,
+          'message': trimmed,
           'language': 'en',
+          'history': recentHistory
+              .map((m) => {
+                    'role': m.isUser ? 'user' : 'assistant',
+                    'content': m.text,
+                  })
+              .toList(),
         },
+        options: Options(receiveTimeout: const Duration(seconds: 45)),
       );
 
       if (response.data['success'] == true) {
-        final reply = response.data['data']['reply'] ?? 'I could not process that request.';
+        final reply = response.data['data']?['reply']?.toString().trim();
+        if (reply == null || reply.isEmpty) {
+          throw Exception('AI Assistant returned an empty reply.');
+        }
         final botMsg = ChatMessage(text: reply, isUser: false);
-        
+
         state = state.copyWith(
           messages: [...state.messages, botMsg],
           isLoading: false,
         );
       } else {
-        throw Exception(response.data['error'] ?? 'Unknown error occurred');
+        throw Exception(response.data['error'] ?? 'Unable to get AI response');
       }
-    } catch (e) {
+    } on DioException catch (e) {
+      final statusCode = e.response?.statusCode ?? 0;
+      final serverErr = e.response?.data is Map ? e.response?.data['error']?.toString() : null;
+      String friendlyMsg;
+      if (statusCode == 404 || statusCode == 503 || statusCode == 502 ||
+          (statusCode == 500 && (serverErr ?? '').toLowerCase().contains('chatbot'))) {
+        friendlyMsg =
+            'AI Assistant is currently unavailable because the AI service is not deployed yet. You can still report and track complaints normally.';
+      } else if (serverErr != null && serverErr.isNotEmpty) {
+        friendlyMsg = serverErr;
+      } else if (e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionTimeout) {
+        friendlyMsg = 'The server took too long to respond. Please try again.';
+      } else {
+        friendlyMsg = 'Unable to reach the JANSwachh server. Please check your internet connection.';
+      }
       state = state.copyWith(
         isLoading: false,
-        error: e.toString(),
+        error: friendlyMsg,
+        messages: [...state.messages, ChatMessage(text: friendlyMsg, isUser: false, isError: true)],
       );
-      
-      // Add error message as a bot response for better UX
-      final errorMsg = ChatMessage(
-        text: 'Sorry, I am having trouble connecting to my servers right now. Please try again later.',
-        isUser: false,
-      );
+    } catch (e) {
+      final friendlyMsg = e.toString().replaceAll('Exception: ', '');
       state = state.copyWith(
-        messages: [...state.messages, errorMsg],
+        isLoading: false,
+        error: friendlyMsg,
+        messages: [...state.messages, ChatMessage(text: friendlyMsg, isUser: false, isError: true)],
       );
     }
   }

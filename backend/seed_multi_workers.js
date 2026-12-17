@@ -1,51 +1,66 @@
+/**
+ * Development helper script — seeds multiple worker accounts and assigns sample GVPs.
+ *
+ * Security:
+ *   - Disabled in NODE_ENV=production.
+ *   - Reads initial password from SEED_WORKER_PASSWORD (min 8 chars); never hardcodes passwords.
+ *   - Does not overwrite existing users' passwords.
+ */
+require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('./src/models/User');
 const GVP = require('./src/models/GVP');
 const Complaint = require('./src/models/Complaint');
-require('dotenv').config();
-
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/sgms';
-
-const workersData = [
-  { name: 'Default Worker', email: 'worker@sgms.com', password: 'REDACTED_DEMO_PASSWORD', role: 'worker', experience: 5 },
-  { name: 'Rahul Sharma', email: 'rahul.worker@sgms.com', password: 'REDACTED_DEMO_PASSWORD', role: 'worker', experience: 3 },
-  { name: 'Aamir Khan', email: 'aamir.worker@sgms.com', password: 'REDACTED_DEMO_PASSWORD', role: 'worker', experience: 4 },
-  { name: 'Priya Patil', email: 'priya.worker@sgms.com', password: 'REDACTED_DEMO_PASSWORD', role: 'worker', experience: 2 },
-  { name: 'Sneha Joshi', email: 'sneha.worker@sgms.com', password: 'REDACTED_DEMO_PASSWORD', role: 'worker', experience: 3 },
-];
-
 const connectDB = require('./src/config/db');
+
+const workerTemplates = [
+  { name: 'Worker One', email: 'worker1@example.local', experience: 5 },
+  { name: 'Worker Two', email: 'worker2@example.local', experience: 3 },
+  { name: 'Worker Three', email: 'worker3@example.local', experience: 4 },
+  { name: 'Worker Four', email: 'worker4@example.local', experience: 2 },
+  { name: 'Worker Five', email: 'worker5@example.local', experience: 3 },
+];
 
 async function seedMultiWorkers() {
   try {
-    await connectDB();
-    console.log('Connected to MongoDB for Multi-Worker seeding...');
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('seed_multi_workers.js is disabled when NODE_ENV=production.');
+    }
 
-    // 1. Seed or find workers
+    const workerPassword = process.env.SEED_WORKER_PASSWORD;
+    if (!workerPassword || workerPassword.length < 8) {
+      throw new Error('Set SEED_WORKER_PASSWORD (min 8 characters) in backend/.env before running this script.');
+    }
+
+    await connectDB();
+    console.log('[SEED] Connected to MongoDB for multi-worker development seeding...');
+
     const createdWorkers = [];
-    for (const wData of workersData) {
-      let worker = await User.findOne({ email: wData.email });
+    for (const template of workerTemplates) {
+      let worker = await User.findOne({ email: template.email });
       if (!worker) {
-        worker = await User.create(wData);
-        console.log(`Created worker: ${worker.name} (${worker.email})`);
+        worker = await User.create({
+          name: template.name,
+          email: template.email,
+          password: workerPassword,
+          role: 'worker',
+          experience: template.experience,
+        });
+        console.log(`[SEED] Created worker: ${worker.name} (${worker.email})`);
       } else {
-        // Ensure password, experience, and role are set correctly if existing
-        worker.password = wData.password;
         worker.role = 'worker';
-        worker.experience = wData.experience;
+        worker.experience = template.experience;
         worker.isActive = true;
         await worker.save();
-        console.log(`Updated worker: ${worker.name} (${worker.email})`);
+        console.log(`[SEED] Preserved existing worker: ${worker.name} (${worker.email})`);
       }
       createdWorkers.push(worker);
     }
 
-    // 2. Fetch active GVPs and distribute them among workers
     const gvps = await GVP.find({ status: 'active' }).sort({ createdAt: 1 });
-    console.log(`Found ${gvps.length} active Thane GVPs for sample worker assignment.`);
+    console.log(`[SEED] Found ${gvps.length} active GVPs for sample worker assignment.`);
 
     if (gvps.length >= 18) {
-      // Distribution: 4, 4, 3, 4, 3
       const distribution = [4, 4, 3, 4, 3];
       let currentGvpIdx = 0;
 
@@ -59,55 +74,35 @@ async function seedMultiWorkers() {
             currentGvpIdx++;
           }
         }
-        console.log(`Assigned ${count} GVPs to ${createdWorkers[i].name}`);
+        console.log(`[SEED] Assigned ${count} GVPs to ${createdWorkers[i].name}`);
       }
     }
 
-    // 3. Ensure a citizen exists and seed initial complaints assigned to workers for task testing
-    let citizen = await User.findOne({ role: 'citizen' });
-    if (!citizen) {
-      citizen = await User.create({
-        name: 'Test Citizen',
-        email: 'citizen@test.com',
-        password: 'REDACTED_TEST_PASSWORD',
-        role: 'citizen',
-      });
+    const citizen = await User.findOne({ role: 'citizen' });
+    if (citizen && createdWorkers.length >= 3) {
+      const existingW2 = await Complaint.find({ assignedWorker: createdWorkers[1]._id });
+      if (existingW2.length === 0) {
+        await Complaint.create({
+          citizen: citizen._id,
+          category: 'General Waste',
+          description: 'Sample overflowing waste bin near Market Road',
+          location: { type: 'Point', coordinates: [72.9796, 19.2122] },
+          imageUrl: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800',
+          status: 'Assigned',
+          assignedWorker: createdWorkers[1]._id,
+        });
+      }
     }
 
-    // Create sample complaints for Rahul and Aamir if not already existing
-    const existingRahulComplaints = await Complaint.find({ assignedWorker: createdWorkers[1]._id });
-    if (existingRahulComplaints.length === 0) {
-      await Complaint.create({
-        citizen: citizen._id,
-        category: 'General Waste',
-        description: 'Garbage overflowing near Bandra Reclamation Market',
-        location: { type: 'Point', coordinates: [72.8397, 19.0596] },
-        imageUrl: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800',
-        status: 'Assigned',
-        assignedWorker: createdWorkers[1]._id,
-      });
-      console.log('Created sample complaint for Rahul Sharma');
-    }
-
-    const existingAamirComplaints = await Complaint.find({ assignedWorker: createdWorkers[2]._id });
-    if (existingAamirComplaints.length === 0) {
-      await Complaint.create({
-        citizen: citizen._id,
-        category: 'General Waste',
-        description: 'Trash accumulated behind Kurla Railway Station',
-        location: { type: 'Point', coordinates: [72.8804, 19.0650] },
-        imageUrl: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800',
-        status: 'Assigned',
-        assignedWorker: createdWorkers[2]._id,
-      });
-      console.log('Created sample complaint for Aamir Khan');
-    }
-
-    console.log('Multi-Worker seeding completed successfully!');
+    console.log('[SEED] Multi-worker seeding completed successfully.');
     process.exit(0);
   } catch (err) {
-    console.error('Error seeding multi-workers:', err);
+    console.error('[SEED ERROR]', err.message);
     process.exit(1);
+  } finally {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
   }
 }
 

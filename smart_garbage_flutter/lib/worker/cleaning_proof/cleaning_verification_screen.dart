@@ -189,19 +189,29 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
       _refreshAllProviders();
 
       if (mounted) {
-        if (updatedVerification.aiResult == 'pass' || updatedVerification.verified == true) {
+        if (updatedVerification.verified || updatedVerification.status == 'verified') {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('✓ Cleaning Verified Successfully! Task completed.'),
+              content: Text('Cleaning Verified Successfully! Task completed.'),
               backgroundColor: AppTheme.success,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        } else if (updatedVerification.needsManualReview ||
+            updatedVerification.status == 'needs_review' ||
+            updatedVerification.status == 'uncertain') {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Submitted for Admin Review (low confidence or angle difference).'),
+              backgroundColor: AppTheme.warning,
               behavior: SnackBarBehavior.floating,
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Verification did not pass. Further cleaning is required.'),
-              backgroundColor: AppTheme.warning,
+              content: Text('Verification did not pass. Further cleaning may be required.'),
+              backgroundColor: AppTheme.error,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -209,10 +219,10 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
       }
     } catch (e) {
       if (mounted) {
-        final msg = e.toString().replaceAll('Exception: ', '');
+        final msg = e.toString().replaceAll('Exception: ', '').trim();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(msg.contains('AI') ? msg : 'AI verification could not be completed. Please try again.'),
+            content: Text(msg.isNotEmpty ? msg : 'AI verification failed. Please try again.'),
             backgroundColor: AppTheme.error,
           ),
         );
@@ -264,8 +274,9 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
         verification.afterImageUrl.isNotEmpty &&
         verification.afterImageUrl != 'pending';
 
-    final isVerified = verification != null && (verification.verified || verification.aiResult == 'pass');
-    final isFailed = verification != null && verification.aiResult == 'fail';
+    final isVerified = verification != null && (verification.verified || verification.status == 'verified' || verification.aiResult == 'pass');
+    final isNeedsReview = verification != null && !isVerified && (verification.needsManualReview || verification.status == 'needs_review' || verification.status == 'uncertain');
+    final isFailed = verification != null && !isVerified && !isNeedsReview && (verification.aiResult == 'fail' || verification.status == 'rejected');
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -289,8 +300,14 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
                       ),
                     ),
                     StatusBadge(
-                      text: isVerified ? 'VERIFIED' : (isFailed ? 'REJECTED' : 'IN PROGRESS'),
-                      type: isVerified ? BadgeType.success : (isFailed ? BadgeType.error : BadgeType.warning),
+                      text: isVerified
+                          ? 'VERIFIED'
+                          : (isNeedsReview
+                              ? 'ADMIN REVIEW'
+                              : (isFailed ? 'REJECTED' : 'IN PROGRESS')),
+                      type: isVerified
+                          ? BadgeType.success
+                          : (isFailed ? BadgeType.error : BadgeType.warning),
                     ),
                   ],
                 ),
@@ -351,35 +368,92 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
           ),
           const SizedBox(height: 12),
 
-          if (isVerified)
+          if (isVerified || isNeedsReview || isFailed)
             AppCard(
               padding: const EdgeInsets.all(16),
-              color: AppTheme.success.withValues(alpha: 0.08),
+              color: (isVerified
+                      ? AppTheme.success
+                      : (isNeedsReview ? AppTheme.warning : AppTheme.error))
+                  .withValues(alpha: 0.08),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 24),
-                      SizedBox(width: 8),
-                      Text(
-                        '✓ Cleaning Verified by Gemini AI',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.success, fontSize: 15),
+                      Icon(
+                        isVerified
+                            ? Icons.check_circle_rounded
+                            : (isNeedsReview ? Icons.rate_review_rounded : Icons.cancel_rounded),
+                        color: isVerified
+                            ? AppTheme.success
+                            : (isNeedsReview ? AppTheme.warning : AppTheme.error),
+                        size: 24,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isVerified
+                              ? 'Cleaning Verified by Gemini AI'
+                              : (isNeedsReview ? 'Queued for Admin Review' : 'AI Verification Rejected'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isVerified
+                                ? AppTheme.success
+                                : (isNeedsReview ? AppTheme.warning : AppTheme.error),
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  if (verification.remarks.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (verification.estimatedReductionPercentage != null)
+                        Chip(
+                          label: Text('Reduction: ${verification.estimatedReductionPercentage}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      Chip(
+                        label: Text('Confidence: ${(verification.confidence * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      if (!verification.imagesComparable)
+                        const Chip(
+                          label: Text('Images Not Comparable', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.error)),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                  if (verification.beforeAnalysis.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('Before: ${verification.beforeAnalysis}', style: const TextStyle(fontSize: 12)),
+                  ],
+                  if (verification.afterAnalysis.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text('After: ${verification.afterAnalysis}', style: const TextStyle(fontSize: 12)),
+                  ],
+                  if (verification.explanation.isNotEmpty || verification.remarks.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      verification.remarks,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: AppTheme.onSurface.withValues(alpha: 0.8)),
+                      verification.explanation.isNotEmpty ? verification.explanation : verification.remarks,
+                      style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppTheme.onSurface.withValues(alpha: 0.85)),
                     ),
                   ],
                 ],
               ),
-            )
-          else if (_isAnalyzing)
+            ),
+          if (!isVerified && !_isAnalyzing && hasRemoteBefore && hasRemoteAfter) ...[
+            if (isNeedsReview || isFailed) const SizedBox(height: 12),
+            PrimaryButton(
+              text: (isNeedsReview || isFailed) ? 'Re-Run AI Verification' : 'Verify Cleaning with AI',
+              icon: Icons.psychology_rounded,
+              onPressed: _runAnalysis,
+              isLoading: _isAnalyzing,
+            ),
+          ] else if (_isAnalyzing)
             AppCard(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -395,11 +469,11 @@ class _CleaningVerificationScreenState extends ConsumerState<CleaningVerificatio
                 ],
               ),
             )
-          else
+          else if (!isVerified)
             PrimaryButton(
               text: 'Verify Cleaning with AI',
               icon: Icons.psychology_rounded,
-              onPressed: (hasRemoteBefore && hasRemoteAfter) ? _runAnalysis : null,
+              onPressed: null,
               isLoading: _isAnalyzing,
             ),
 

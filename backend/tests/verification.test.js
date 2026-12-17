@@ -30,7 +30,7 @@ describe('Verification Endpoints', () => {
     const citizen = await User.create({
       name: 'Test Citizen',
       email: 'citizen_v@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       phone: '1234567890',
       role: 'citizen',
     });
@@ -39,7 +39,7 @@ describe('Verification Endpoints', () => {
     const worker = await User.create({
       name: 'Test Worker',
       email: 'worker_v@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       phone: '0987654321',
       role: 'worker',
     });
@@ -48,20 +48,20 @@ describe('Verification Endpoints', () => {
     const admin = await User.create({
       name: 'Test Admin',
       email: 'admin_v@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       phone: '1112223333',
       role: 'admin',
     });
     adminId = admin._id;
 
     // Login users
-    const resCitizen = await request(app).post('/api/auth/login').send({ email: 'citizen_v@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resCitizen = await request(app).post('/api/auth/login').send({ email: 'citizen_v@test.com', password: 'password123' });
     citizenToken = resCitizen.body.accessToken || resCitizen.body.token;
 
-    const resWorker = await request(app).post('/api/auth/login').send({ email: 'worker_v@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resWorker = await request(app).post('/api/auth/login').send({ email: 'worker_v@test.com', password: 'password123' });
     workerToken = resWorker.body.accessToken || resWorker.body.token;
 
-    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'admin_v@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'admin_v@test.com', password: 'password123' });
     adminToken = resAdmin.body.accessToken || resAdmin.body.token;
 
     // Create a dummy image file for upload if not exists

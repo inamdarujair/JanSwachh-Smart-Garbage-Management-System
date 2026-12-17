@@ -8,12 +8,16 @@ Desktop.ini
 *.bak
 *.tmp
 
-# Secrets & Environment Variables
+# Secrets, Environment & Signing Keys
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+*.jks
+*.keystore
+*.p12
+key.properties
 credentials.json
 service-account*.json
 
@@ -29,7 +33,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Flutter / Dart
+# Flutter / Dart / Android Build Artifacts
 build/
 **/build/
 .dart_tool/
@@ -43,20 +47,32 @@ build/
 *.iml
 *.ipr
 *.iws
+*.apk
+*.aab
+smart_garbage_flutter/android/local.properties
 
 # Python / AI Service
 __pycache__/
-/**/__pycache__/
+**/__pycache__/
 *.pyc
 *.pyo
 *.pyd
 .pytest_cache/
+**/.pytest_cache/
 venv/
 .venv/
 env/
 ENV/
 
-# Temporary Backups & Checkpoints
+# Runtime Uploads, Media Storage & Temporary Test Artifacts
+backend/uploads/
+backend/storage/
+scratch/
+smart_garbage_flutter/ui_*.xml
+smart_garbage_flutter/screenshot.png
+
+# Municipal / Proprietary Datasets & Backups (keep only sanitized sample JSON)
+*.xlsx
+backend/data/GVP identified Spots.xlsx
 backend/data/gvps_backup_before_migration.json
 phase2_progress_checkpoint.md
-

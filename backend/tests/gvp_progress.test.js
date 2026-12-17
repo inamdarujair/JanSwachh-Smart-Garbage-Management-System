@@ -30,7 +30,7 @@ describe('GVP Work Progress & Citizen Identity System', () => {
     const admin = await User.create({
       name: 'Admin Officer',
       email: 'admin_progress@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'admin',
     });
     adminId = admin._id.toString();
@@ -39,7 +39,7 @@ describe('GVP Work Progress & Citizen Identity System', () => {
     const worker1 = await User.create({
       name: 'Ramesh Worker',
       email: 'ramesh_progress@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -49,7 +49,7 @@ describe('GVP Work Progress & Citizen Identity System', () => {
     const worker2 = await User.create({
       name: 'Suresh Worker',
       email: 'suresh_progress@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -59,23 +59,23 @@ describe('GVP Work Progress & Citizen Identity System', () => {
     const citizen = await User.create({
       name: 'Aisha Khan',
       email: 'aisha_progress@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       phone: '+91 98765 43210',
       role: 'citizen',
     });
     citizenId = citizen._id.toString();
 
     // Logins
-    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'admin_progress@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resAdmin = await request(app).post('/api/auth/login').send({ email: 'admin_progress@test.com', password: 'password123' });
     adminToken = resAdmin.body.accessToken;
 
-    const resW1 = await request(app).post('/api/auth/login').send({ email: 'ramesh_progress@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resW1 = await request(app).post('/api/auth/login').send({ email: 'ramesh_progress@test.com', password: 'password123' });
     worker1Token = resW1.body.accessToken;
 
-    const resW2 = await request(app).post('/api/auth/login').send({ email: 'suresh_progress@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resW2 = await request(app).post('/api/auth/login').send({ email: 'suresh_progress@test.com', password: 'password123' });
     worker2Token = resW2.body.accessToken;
 
-    const resCit = await request(app).post('/api/auth/login').send({ email: 'aisha_progress@test.com', password: 'REDACTED_TEST_PASSWORD' });
+    const resCit = await request(app).post('/api/auth/login').send({ email: 'aisha_progress@test.com', password: 'password123' });
     citizenToken = resCit.body.accessToken;
   }, 30000);
 

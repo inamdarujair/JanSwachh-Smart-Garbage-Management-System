@@ -22,6 +22,34 @@ class AdminAssignWorkerScreen extends ConsumerStatefulWidget {
 class _AdminAssignWorkerScreenState extends ConsumerState<AdminAssignWorkerScreen> {
   String? _selectedWorkerId;
   bool _isAssigning = false;
+  bool _isReviewing = false;
+
+  Future<void> _submitManualReview(String verificationId, String decision) async {
+    setState(() => _isReviewing = true);
+    try {
+      await ref.read(verificationProvider(widget.complaint.id).notifier).manualReview(
+            verificationId: verificationId,
+            decision: decision,
+            note: decision == 'approve' ? 'Approved manually by admin' : 'Rejected manually by admin',
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(decision == 'approve' ? 'Verification approved & complaint resolved.' : 'Verification rejected.'),
+            backgroundColor: decision == 'approve' ? AppTheme.success : AppTheme.error,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppTheme.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isReviewing = false);
+    }
+  }
 
   @override
   void initState() {
@@ -205,9 +233,17 @@ class _AdminAssignWorkerScreenState extends ConsumerState<AdminAssignWorkerScree
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: verification.verified ? AppTheme.success.withValues(alpha: 0.1) : AppTheme.surface,
+                              color: verification.verified
+                                  ? AppTheme.success.withValues(alpha: 0.1)
+                                  : (verification.needsManualReview
+                                      ? AppTheme.warning.withValues(alpha: 0.1)
+                                      : AppTheme.surface),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: verification.verified ? AppTheme.success : Colors.grey.shade300),
+                              border: Border.all(
+                                color: verification.verified
+                                    ? AppTheme.success
+                                    : (verification.needsManualReview ? AppTheme.warning : Colors.grey.shade300),
+                              ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,26 +251,88 @@ class _AdminAssignWorkerScreenState extends ConsumerState<AdminAssignWorkerScree
                                 Row(
                                   children: [
                                     Icon(
-                                      verification.verified ? Icons.verified : Icons.pending,
-                                      color: verification.verified ? AppTheme.success : AppTheme.onSurface,
+                                      verification.verified
+                                          ? Icons.verified
+                                          : (verification.needsManualReview ? Icons.rate_review_rounded : Icons.pending),
+                                      color: verification.verified
+                                          ? AppTheme.success
+                                          : (verification.needsManualReview ? AppTheme.warning : AppTheme.onSurface),
                                     ),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      verification.verified ? 'Verified by AI' : 'AI Analysis Pending',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: verification.verified ? AppTheme.success : AppTheme.onSurface,
+                                    Expanded(
+                                      child: Text(
+                                        verification.verified
+                                            ? 'Verified by AI'
+                                            : (verification.needsManualReview
+                                                ? 'Needs Admin Review (${verification.status.toUpperCase()})'
+                                                : 'Status: ${verification.status.toUpperCase()}'),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: verification.verified
+                                              ? AppTheme.success
+                                              : (verification.needsManualReview ? AppTheme.warning : AppTheme.onSurface),
+                                        ),
                                       ),
                                     ),
-                                    const Spacer(),
-                                    if (verification.aiResult != 'pending')
-                                      Text('${(verification.confidence * 100).toStringAsFixed(1)}% Confidence'),
+                                    if (verification.aiResult != 'pending' || verification.confidence > 0)
+                                      Text('${(verification.confidence * 100).toStringAsFixed(0)}% Conf.'),
                                   ],
                                 ),
-                                if (verification.remarks.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Text(verification.remarks, style: const TextStyle(fontStyle: FontStyle.italic)),
-                                ]
+                                if (verification.estimatedReductionPercentage != null) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Estimated Garbage Reduction: ${verification.estimatedReductionPercentage}%',
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                  ),
+                                ],
+                                if (!verification.imagesComparable) ...[
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Note: AI flagged before/after images as not reliably comparable.',
+                                    style: TextStyle(fontSize: 12, color: AppTheme.error, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                                if (verification.beforeAnalysis.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text('Before: ${verification.beforeAnalysis}', style: const TextStyle(fontSize: 12)),
+                                ],
+                                if (verification.afterAnalysis.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text('After: ${verification.afterAnalysis}', style: const TextStyle(fontSize: 12)),
+                                ],
+                                if (verification.explanation.isNotEmpty || verification.remarks.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    verification.explanation.isNotEmpty ? verification.explanation : verification.remarks,
+                                    style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+                                  ),
+                                ],
+                                if (!verification.verified && verification.afterImageUrl != 'pending') ...[
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: _isReviewing ? null : () => _submitManualReview(verification.id, 'reject'),
+                                          icon: const Icon(Icons.close_rounded, size: 16, color: AppTheme.error),
+                                          label: const Text('Reject', style: TextStyle(color: AppTheme.error)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: ElevatedButton.icon(
+                                          onPressed: _isReviewing ? null : () => _submitManualReview(verification.id, 'approve'),
+                                          icon: const Icon(Icons.check_rounded, size: 16),
+                                          label: const Text('Approve'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppTheme.success,
+                                            foregroundColor: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),

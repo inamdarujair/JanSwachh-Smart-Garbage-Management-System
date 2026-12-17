@@ -6,8 +6,8 @@ const User = require('../src/models/User');
 
 // Use test database
 const TEST_MONGO_URI = process.env.TEST_MONGO_URI || 'mongodb://localhost:27017/sgms_test';
-const JWT_SECRET = process.env.JWT_SECRET || 'REDACTED_JWT_SECRET';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'REDACTED_REFRESH_SECRET';
+const JWT_SECRET = process.env.JWT_SECRET || 'unit_test_jwt_secret_placeholder';
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'unit_test_refresh_secret_placeholder';
 
 let app;
 

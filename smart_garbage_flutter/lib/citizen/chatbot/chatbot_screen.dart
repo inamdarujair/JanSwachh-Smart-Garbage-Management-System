@@ -72,7 +72,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Text(
-                'BETA',
+                'GEMINI AI',
                 style: TextStyle(
                   color: AppTheme.secondary,
                   fontSize: 10,
@@ -82,6 +82,13 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_sweep_outlined, color: AppTheme.onSurface),
+            tooltip: 'New Chat',
+            onPressed: chatState.isLoading ? null : () => ref.read(chatbotProvider.notifier).clearChat(),
+          ),
+        ],
       ),
       body: Column(
         children: [

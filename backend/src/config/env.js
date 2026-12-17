@@ -15,7 +15,7 @@ module.exports = {
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '15m',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
-  FASTAPI_URL: process.env.FASTAPI_URL || 'http://localhost:8000',
+  FASTAPI_URL: process.env.FASTAPI_URL || 'http://127.0.0.1:8000',
   NODE_ENV: process.env.NODE_ENV || 'development',
   // GVP Detection Config (Phase 4)
   GVP_DETECTION_THRESHOLD: parseInt(process.env.GVP_DETECTION_THRESHOLD || '5', 10),

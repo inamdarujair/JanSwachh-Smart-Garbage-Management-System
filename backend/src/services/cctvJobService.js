@@ -5,7 +5,7 @@ const CctvDetection = require('../models/CctvDetection');
 const Complaint = require('../models/Complaint');
 const GVP = require('../models/GVP');
 
-const FASTAPI_URL = process.env.FASTAPI_URL || 'http://localhost:8000';
+const FASTAPI_URL = (process.env.FASTAPI_URL || 'http://127.0.0.1:8000').replace(/^http:\/\/localhost(?=[:/]|$)/i, 'http://127.0.0.1');
 const JOB_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes timeout before recovering stalled jobs
 
 let isWorkerRunning = false;
@@ -331,11 +331,9 @@ class CctvJobService {
       }
 
       const complaintCategory = category === 'potential_dumping' ? 'Hazardous' : 'General Waste';
-      const description = `[AI CCTV Alert] ${
-        category === 'potential_dumping' ? 'Potential Illegal Dumping Activity' : 'Garbage Accumulation'
-      } detected at camera "${video.cameraSource}" (confidence: ${Math.round((confidence || 0.8) * 100)}%). ${
-        isApproved ? 'Approved by Admin.' : 'Awaiting Admin Review.'
-      }`;
+      const description = `[AI CCTV Alert] ${category === 'potential_dumping' ? 'Potential Illegal Dumping Activity' : 'Garbage Accumulation'
+        } detected at camera "${video.cameraSource}" (confidence: ${Math.round((confidence || 0.8) * 100)}%). ${isApproved ? 'Approved by Admin.' : 'Awaiting Admin Review.'
+        }`;
 
       const creatorId = reviewerId || video.uploadedBy;
 

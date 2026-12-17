@@ -18,6 +18,20 @@ const startServer = async () => {
       console.log(`\n[SERVER] SGMS Node Backend running on port ${PORT}`);
       console.log(`   Environment : ${process.env.NODE_ENV || 'development'}`);
       console.log(`   Health check: http://localhost:${PORT}/health\n`);
+
+      // Non-fatal startup probe for FastAPI AI Service
+      const { getAiServiceUrl, getFromAi } = require('./config/aiClient');
+      getFromAi('/health', {}, 3000)
+        .then((aiHealth) => {
+          console.log(
+            `[AI] Connected to FastAPI AI Service (${getAiServiceUrl()}) | Gemini: ${aiHealth?.gemini_configured ? aiHealth.gemini_model : 'NOT CONFIGURED'}`
+          );
+        })
+        .catch((err) => {
+          console.warn(
+            `[AI WARN] FastAPI AI Service unreachable at ${getAiServiceUrl()} (${err.code || err.message}). AI features require uvicorn running on port 8000.`
+          );
+        });
     });
 
     // Graceful shutdown

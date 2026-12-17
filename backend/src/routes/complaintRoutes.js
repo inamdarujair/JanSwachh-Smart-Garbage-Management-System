@@ -4,6 +4,7 @@ const upload = require('../middleware/upload');
 const { protect, authorize } = require('../middleware/auth');
 const {
   createComplaint,
+  analyzeComplaintImage,
   getComplaints,
   getAvailableComplaints,
   getComplaintById,
@@ -22,6 +23,7 @@ const {
 router.use(protect);
 
 router.get('/available', getAvailableComplaints);
+router.post('/analyze', upload.analyzeUpload.single('image'), analyzeComplaintImage);
 router.get('/assignment-stats', getAssignmentStats);
 router.get('/density', authorize('admin'), getComplaintDensity);
 router.get('/public-density', getPublicComplaintDensity);

@@ -33,7 +33,7 @@ describe('Standalone GVP Verification System (Fix Verification)', () => {
     const worker = await User.create({
       name: 'GVP Worker',
       email: 'gvp_worker_test@test.com',
-      password: 'REDACTED_TEST_PASSWORD',
+      password: 'password123',
       role: 'worker',
       dutyStatus: 'ON_DUTY',
     });
@@ -41,7 +41,7 @@ describe('Standalone GVP Verification System (Fix Verification)', () => {
 
     const resLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'gvp_worker_test@test.com', password: 'REDACTED_TEST_PASSWORD' });
+      .send({ email: 'gvp_worker_test@test.com', password: 'password123' });
     workerToken = resLogin.body.accessToken;
 
     const gvp = await GVP.create({

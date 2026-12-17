@@ -1,199 +1,173 @@
-import os
-import io
-import asyncio
-import httpx
-from PIL import Image
-import google.generativeai as genai
+"""
+POST /ai/verify — Gemini Vision Before/After Garbage Cleaning Verification.
+"""
+import re
+from typing import Any, Optional
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import Optional, Any
-import json
-import re
+
+from gemini_client import (
+    GeminiServiceError,
+    extract_json_payload,
+    fetch_image,
+    generate_content,
+)
 
 router = APIRouter()
+
 
 class VerifyRequest(BaseModel):
     before_url: str
     after_url: str
     complaint_id: Optional[str] = None
 
+
 class VerifyResponse(BaseModel):
     success: bool
+    # New structured verification fields
+    cleaning_successful: bool
+    estimated_reduction_percentage: Optional[int] = None
+    confidence: float
+    status: str  # "verified" | "needs_review" | "rejected" | "uncertain"
+    images_comparable: bool
+    needs_manual_review: bool
+    before_analysis: str
+    after_analysis: str
+    explanation: str
+    model_used: str
+    # Backward-compatible legacy fields
     cleaned: bool
     confidence_diff: float
     garbage_before: int = 0
     garbage_after: int = 0
     note: str
 
-# Candidate Gemini models in order of priority
-MODEL_CANDIDATES = [
-    'gemini-flash-latest',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-2.5-flash',
-    'gemini-pro-latest',
-]
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
+VERIFY_SYSTEM_INSTRUCTION = (
+    "You are an objective civic sanitation AI inspector for JANSwachh. "
+    "Compare a BEFORE cleaning photo and an AFTER cleaning photo of a waste site. "
+    "Account for differences in camera angle, distance, zoom, and lighting. "
+    "Do NOT rely on pixel-to-pixel comparison and do NOT claim exact physical weights or dimensions. "
+    "If the two photos show completely different locations, are severely blurry/dark, or cannot be reliably compared, "
+    "set images_comparable to false, status to 'uncertain', cleaning_successful to false, and estimated_reduction_percentage to null. "
+    "Return ONLY valid JSON."
+)
 
-async def fetch_image(url: str) -> Image.Image:
-    # Normalize localhost / emulator IPs
-    normalized_url = url.replace("10.0.2.2", "127.0.0.1").replace("localhost", "127.0.0.1")
 
-    # 1. Local filesystem check for /uploads/
-    if "/uploads/" in normalized_url:
-        filename = normalized_url.split("/uploads/")[-1]
-        local_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "uploads", filename))
-        if os.path.exists(local_path):
-            try:
-                img = Image.open(local_path)
-                return img.convert("RGB")
-            except Exception as e:
-                print(f"[AI VERIFY] Failed to open local image at {local_path}: {e}")
+def _clamp_int(val: Any, low: int, high: int, default: Optional[int]) -> Optional[int]:
+    if val is None:
+        return default
+    try:
+        num = int(round(float(val)))
+        return max(low, min(high, num))
+    except (TypeError, ValueError):
+        return default
 
-    # 2. Local file path direct check
-    if os.path.exists(normalized_url):
-        try:
-            img = Image.open(normalized_url)
-            return img.convert("RGB")
-        except Exception as e:
-            print(f"[AI VERIFY] Failed to open direct path {normalized_url}: {e}")
 
-    # 3. HTTP / HTTPS fetch
-    if normalized_url.startswith("http://") or normalized_url.startswith("https://"):
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-            try:
-                response = await client.get(normalized_url)
-                if response.status_code != 200:
-                    raise Exception(f"HTTP GET returned status code {response.status_code}")
-                content_type = response.headers.get("content-type", "")
-                if "image" not in content_type and not normalized_url.endswith(('.jpg', '.jpeg', '.png', '.webp')):
-                    print(f"[AI VERIFY] Warning: Content-Type '{content_type}' may not be image")
-                
-                img = Image.open(io.BytesIO(response.content))
-                return img.convert("RGB")
-            except Exception as e:
-                print(f"[AI VERIFY] HTTP fetch error for {normalized_url}: {e}")
-                raise HTTPException(status_code=400, detail=f"Failed to fetch image from {normalized_url}: {str(e)}")
-    
-    raise HTTPException(status_code=400, detail=f"Invalid image URL or file path: {url}")
+def _clamp_float(val: Any, low: float, high: float, default: float) -> float:
+    try:
+        num = float(val)
+        return round(max(low, min(high, num)), 3)
+    except (TypeError, ValueError):
+        return default
 
-def _generate_with_fallback(prompt: str, img_before: Image.Image, img_after: Image.Image):
-    """Executes Gemini generate_content using candidate models in sequence."""
-    last_error = None
-    for model_name in MODEL_CANDIDATES:
-        try:
-            print(f"[AI VERIFY] Trying Gemini model: {model_name}")
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content([prompt, img_before, img_after])
-            if response and response.text:
-                print(f"[AI VERIFY] Successfully called model: {model_name}")
-                return response.text, model_name
-        except Exception as e:
-            print(f"[AI VERIFY] Model {model_name} failed: {e}")
-            last_error = e
-
-    raise Exception(f"All Gemini models failed. Last error: {str(last_error)}")
 
 @router.post("/verify", response_model=VerifyResponse)
 async def verify_cleaning(payload: VerifyRequest):
-    if not GEMINI_API_KEY:
-        print("[AI VERIFY] Error: GEMINI_API_KEY is missing in ai_service/.env")
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing in ai_service/.env")
+    img_before = await fetch_image(payload.before_url)
+    img_after = await fetch_image(payload.after_url)
 
-    print(f"[AI VERIFY] Request started for complaint: {payload.complaint_id or 'N/A'}")
-    print(f"[AI VERIFY] Before image source: {payload.before_url}")
-    print(f"[AI VERIFY] After image source: {payload.after_url}")
+    prompt = """
+Analyze the BEFORE image (first) and AFTER image (second) of a waste-cleaning task.
 
-    try:
-        img_before = await fetch_image(payload.before_url)
-        img_after = await fetch_image(payload.after_url)
-
-        prompt = """
-You are a garbage-cleaning verification system.
-Compare the BEFORE and AFTER images of the same garbage location.
-
-Determine whether the garbage was substantially cleaned.
-
-Return ONLY valid JSON with this exact schema:
+Return ONLY a JSON object with this exact schema:
 {
-  "cleaned": true,
-  "confidence": 0.95,
-  "garbage_before": 5,
-  "garbage_after": 0,
-  "remarks": "Garbage has been substantially reduced."
+  "images_comparable": true,
+  "cleaning_successful": true,
+  "estimated_reduction_percentage": 85,
+  "confidence": 0.90,
+  "status": "verified",
+  "before_analysis": "Short description of visible garbage before cleaning",
+  "after_analysis": "Short description of visible garbage/site after cleaning",
+  "explanation": "Concise 1-2 sentence explanation of the comparison",
+  "garbage_before": 4,
+  "garbage_after": 1
 }
 
 Rules:
-- cleaned=true ONLY when substantial cleaning is visible.
-- If images are blurry, unrelated, inaccessible, or insufficient, set cleaned=false.
-- confidence must be a float between 0.0 and 1.0.
-- Return raw JSON only, no markdown wrapping.
+- garbage_before and garbage_after are relative visual clutter scales from 0 (none) to 5 (heavy pile).
+- estimated_reduction_percentage must be an integer 0-100 when images_comparable is true, or null when images_comparable is false.
+- Account for different camera angles, distances, and lighting.
+- If images are not comparable (different sites, too blurry, obstructed), set images_comparable=false, cleaning_successful=false, status="uncertain", estimated_reduction_percentage=null, confidence<=0.4.
+- status must be one of: "verified", "needs_review", "rejected", "uncertain".
 """
 
-        # Run model generation in thread pool to prevent blocking FastAPI event loop
-        raw_text, used_model = await asyncio.to_thread(_generate_with_fallback, prompt, img_before, img_after)
-        print(f"[AI VERIFY] AI model: {used_model}")
-        print(f"[AI VERIFY] Gemini raw response: {raw_text}")
-
-        # Clean JSON text
-        clean_json_str = raw_text.strip()
-        if "```json" in clean_json_str:
-            clean_json_str = clean_json_str.split("```json")[1].split("```")[0].strip()
-        elif "```" in clean_json_str:
-            clean_json_str = clean_json_str.split("```")[1].split("```")[0].strip()
-
-        # Extract JSON object substring if extra text is present
-        json_match = re.search(r'\{.*\}', clean_json_str, re.DOTALL)
-        if json_match:
-            clean_json_str = json_match.group(0)
-
-        result_data = json.loads(clean_json_str)
-
-        cleaned = bool(result_data.get('cleaned', False))
-        
-        # Handle confidence parsing safely
-        try:
-            confidence = float(result_data.get('confidence', 0.85))
-        except (ValueError, TypeError):
-            confidence = 0.85
-
-        # Handle garbage count parsing safely (can be int or string like "high")
-        def _parse_count(val: Any, default: int) -> int:
-            if isinstance(val, int):
-                return val
-            if isinstance(val, str):
-                if val.isdigit():
-                    return int(val)
-                v_lower = val.lower()
-                if 'high' in v_lower or 'many' in v_lower:
-                    return 5
-                if 'medium' in v_lower:
-                    return 3
-                if 'low' in v_lower or 'few' in v_lower:
-                    return 1
-                if 'zero' in v_lower or 'none' in v_lower or 'clean' in v_lower:
-                    return 0
-            return default
-
-        g_before = _parse_count(result_data.get('garbage_before'), 5 if cleaned else 1)
-        g_after = _parse_count(result_data.get('garbage_after'), 0 if cleaned else 5)
-        remarks = str(result_data.get('remarks', 'Verified with AI.'))
-
-        print(f"[AI VERIFY] Parsed result: cleaned={cleaned}, confidence={confidence}, remarks={remarks}")
-
-        return VerifyResponse(
-            success=True,
-            cleaned=cleaned,
-            confidence_diff=confidence,
-            garbage_before=g_before,
-            garbage_after=g_after,
-            note=remarks,
+    try:
+        raw_text, used_model = await generate_content(
+            [prompt, img_before, img_after],
+            system_instruction=VERIFY_SYSTEM_INSTRUCTION,
+            temperature=0.1,
+            max_output_tokens=700,
+            response_mime_type="application/json",
         )
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"[AI VERIFY] Error in AI verification: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"AI Verification failed: {str(e)}")
+        data = extract_json_payload(raw_text)
+        if not isinstance(data, dict):
+            raise GeminiServiceError("AI verification returned an unexpected format.", status_code=502)
+    except GeminiServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    images_comparable = bool(data.get("images_comparable", True))
+    confidence = _clamp_float(data.get("confidence"), 0.0, 1.0, 0.5)
+    cleaning_successful = bool(data.get("cleaning_successful", False)) if images_comparable else False
+
+    reduction: Optional[int]
+    if not images_comparable:
+        reduction = None
+    else:
+        reduction = _clamp_int(data.get("estimated_reduction_percentage"), 0, 100, None)
+        if reduction is None and data.get("garbage_before") is not None and data.get("garbage_after") is not None:
+            gb = _clamp_int(data.get("garbage_before"), 0, 5, 0) or 0
+            ga = _clamp_int(data.get("garbage_after"), 0, 5, 0) or 0
+            if gb > 0:
+                reduction = max(0, min(100, round(((gb - ga) / gb) * 100)))
+
+    raw_status = str(data.get("status", "")).strip().lower()
+    if not images_comparable or raw_status == "uncertain":
+        status = "uncertain"
+        cleaning_successful = False
+    elif confidence < 0.65 or raw_status == "needs_review":
+        status = "needs_review"
+    elif cleaning_successful:
+        status = "verified"
+    else:
+        status = "rejected"
+
+    needs_manual_review = (not images_comparable) or status in ("uncertain", "needs_review") or confidence < 0.65
+    cleaned = bool(cleaning_successful and status == "verified")
+
+    before_analysis = str(data.get("before_analysis") or "Before-cleaning state evaluated.").strip()
+    after_analysis = str(data.get("after_analysis") or "After-cleaning state evaluated.").strip()
+    explanation = str(data.get("explanation") or "Comparison completed by Gemini AI.").strip()
+
+    g_before = _clamp_int(data.get("garbage_before"), 0, 5, 4 if cleaned else 2) or 0
+    g_after = _clamp_int(data.get("garbage_after"), 0, 5, 0 if cleaned else 3) or 0
+
+    return VerifyResponse(
+        success=True,
+        cleaning_successful=cleaning_successful,
+        estimated_reduction_percentage=reduction,
+        confidence=confidence,
+        status=status,
+        images_comparable=images_comparable,
+        needs_manual_review=needs_manual_review,
+        before_analysis=before_analysis,
+        after_analysis=after_analysis,
+        explanation=explanation,
+        model_used=used_model,
+        cleaned=cleaned,
+        confidence_diff=confidence,
+        garbage_before=g_before,
+        garbage_after=g_after,
+        note=explanation,
+    )

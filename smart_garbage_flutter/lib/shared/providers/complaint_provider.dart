@@ -30,6 +30,13 @@ class ComplaintListNotifier extends StateNotifier<AsyncValue<List<ComplaintModel
     }
   }
 
+  Future<GarbageAnalysisResult> analyzeGarbageImage({
+    required String imagePath,
+    String? description,
+  }) async {
+    return _api.analyzeGarbageImage(imagePath: imagePath, description: description);
+  }
+
   Future<void> createComplaint({
     required String category,
     required String description,
@@ -37,6 +44,7 @@ class ComplaintListNotifier extends StateNotifier<AsyncValue<List<ComplaintModel
     required double longitude,
     String? address,
     required String imagePath,
+    Map<String, dynamic>? aiAnalysis,
   }) async {
     try {
       await _api.createComplaint(
@@ -46,6 +54,7 @@ class ComplaintListNotifier extends StateNotifier<AsyncValue<List<ComplaintModel
         longitude: longitude,
         address: address,
         imagePath: imagePath,
+        aiAnalysis: aiAnalysis,
       );
       await fetchComplaints();
     } catch (e) {

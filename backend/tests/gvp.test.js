@@ -54,7 +54,7 @@ beforeAll(async () => {
   const admin = await User.create({
     name: 'Test Admin',
     email: 'gvpadmin@test.com',
-    password: 'TestREDACTED_DEMO_PASSWORD',
+    password: 'TestAdmin@123',
     role: 'admin',
   });
   adminId = admin._id.toString();
@@ -62,7 +62,7 @@ beforeAll(async () => {
   const worker = await User.create({
     name: 'Test Worker',
     email: 'gvpworker@test.com',
-    password: 'TestREDACTED_DEMO_PASSWORD',
+    password: 'TestWorker@123',
     role: 'worker',
   });
   workerId = worker._id.toString();
@@ -78,12 +78,12 @@ beforeAll(async () => {
   // Login all users to get tokens
   const adminLogin = await request(app)
     .post('/api/auth/login')
-    .send({ email: 'gvpadmin@test.com', password: 'TestREDACTED_DEMO_PASSWORD' });
+    .send({ email: 'gvpadmin@test.com', password: 'TestAdmin@123' });
   adminToken = adminLogin.body.accessToken;
 
   const workerLogin = await request(app)
     .post('/api/auth/login')
-    .send({ email: 'gvpworker@test.com', password: 'TestREDACTED_DEMO_PASSWORD' });
+    .send({ email: 'gvpworker@test.com', password: 'TestWorker@123' });
   workerToken = workerLogin.body.accessToken;
 
   const citizenLogin = await request(app)
