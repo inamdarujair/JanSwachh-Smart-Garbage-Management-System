@@ -186,10 +186,8 @@ MAJOR/
 
 | # | Name | Role / Contribution | GitHub |
 | :---: | :--- | :--- | :--- |
-| 1 | **Inamdar Ujair** | Full-Stack, Flutter, AI & Release Engineering | [@inamdarujair](https://github.com/inamdarujair) |
-| 2 | **Team Member 2** | *Add teammate name & contribution* | *Add GitHub link* |
-| 3 | **Team Member 3** | *Add teammate name & contribution* | *Add GitHub link* |
-| 4 | **Team Member 4** | *Add teammate name & contribution* | *Add GitHub link* |
+| 1 | **Ujair Inamdar** | Full-Stack, Flutter, AI & Release Engineering | [@inamdarujair](https://github.com/inamdarujair) |
+| 2 | **Krish Jhadav** | Project Contributor & Co-Developer | — |
 
 ## Academic Project Disclaimer
 This repository was developed as an academic / engineering major project (**JanSwachh — Smart Garbage Management System**). Municipal sample coordinates included in `backend/data/gvp_sample_dataset.json` are sanitized demonstration records; proprietary municipal datasets are excluded from public version control.
